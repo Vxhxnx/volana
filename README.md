@@ -16,6 +16,7 @@ Shows the **real moon phase in your status bar**, **with or without root**.
 **Requirements:** Android 11 or later.
 - With root and LSPosed or Vector: the moon sits where you want, with texture and colour.
 - Without root: turn on *Moon as a notification*. One white icon, placed by Android.
+
 **Tested on:** LG V60, LineageOS, Android 16. Other phones and ROMs are untested: please report with the in-app debug log.
 
 **Install with root:** install the APK, enable Volana in LSPosed/Vector for *System UI*, restart System UI, then choose your location in the app.
@@ -36,6 +37,7 @@ Affiche la **vraie phase de la lune dans la barre d'état**, **avec ou sans root
 **Il faut :** Android 11 ou plus.
 - Avec root et LSPosed ou Vector : la lune à la place voulue, avec texture et couleur.
 - Sans root : activez *Lune en notification*. Une icône blanche, placée par Android.
+
 **Testé sur :** LG V60, LineageOS, Android 16. Les autres téléphones ne sont pas testés : envoyez le journal de débogage depuis l'appli.
 
 **Installation avec root :** installer l'APK, activer Volana dans LSPosed/Vector pour *l'interface système*, redémarrer l'interface, puis choisir sa position dans l'appli.
