@@ -38,3 +38,7 @@ jobs:
           name=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" app/build.gradle)
           cp app/build/outputs/apk/release/app-release.apk volana.apk
           gh release create "$code-$name" volana.apk --title "Volana $name" --notes-file CHANGELOG.md
+      - name: Brouillon temporaire
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "essai-${{ github.run_number }}" app/build/outputs/apk/release/*.apk --draft --title essai --notes essai
