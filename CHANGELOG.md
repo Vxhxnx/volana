@@ -1,3 +1,7 @@
+## Volana 2.0.1
+
+- GPS : recherche jusqu'à 2 minutes, dernière position connue en secours, messages clairs / GPS: searches up to 2 minutes, falls back to the last known location, clearer messages.
+
 ## Volana 2.0
 
 - Première version publique / First public release.

@@ -265,13 +265,22 @@ public class SettingsActivity extends Activity {
                     android.Manifest.permission.ACCESS_FINE_LOCATION}, 1);
             return;
         }
-        placeText.setText(L.t("Recherche de la position…", "Looking for your location…"));
-        Locator.find(this, location -> {
+        placeText.setText(L.t("Recherche de la position (jusqu'à 2 minutes)…",
+                "Looking for your location (up to 2 minutes)…"));
+        Locator.find(this, (location, status) -> {
+            if (isDestroyed()) return;
             if (location == null) {
                 showPlace();
-                toast(L.t("Position introuvable : activez la localisation, essayez dehors ou saisissez-la.",
-                        "No location: turn location on, try outdoors or type it in."));
+                toast(status == Locator.OFF
+                        ? L.t("La localisation est désactivée dans Android : activez-la.",
+                        "Location is turned off in Android: turn it on.")
+                        : L.t("Pas de signal. Essayez dehors ou saisissez votre position.",
+                        "No signal. Try outdoors or type your location in."));
                 return;
+            }
+            if (status == Locator.LAST_KNOWN) {
+                toast(L.t("Pas de signal : dernière position connue utilisée.",
+                        "No signal: using the last known location."));
             }
             usePlace(location.getLatitude(), location.getLongitude());
         });
@@ -279,8 +288,8 @@ public class SettingsActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) {
         if (Locator.allowed(this)) locate();
-        else toast(L.t("Sans autorisation, saisissez votre position.",
-                "Without permission, type your location in."));
+        else toast(L.t("Autorisation refusée : autorisez la position dans les réglages d'Android, ou saisissez-la.",
+                "Permission denied: allow location in Android settings, or type it in."));
     }
 
     private void typePlace() {

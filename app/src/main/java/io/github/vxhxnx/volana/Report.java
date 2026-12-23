@@ -32,6 +32,8 @@ final class Report {
                 .append(" offset=").append(p.getInt(Config.OFFSET, 0))
                 .append(" lock=").append(p.getBoolean(Config.LOCK_TOP, true))
                 .append(" events=").append(p.getBoolean(Config.EVENTS, true))
+                .append("\ngps: allowed=").append(Locator.allowed(context))
+                .append(' ').append(Locator.trace)
                 .append("\n\n");
         try {
             Process process = new ProcessBuilder("su", "-c", "logcat -d -v time -s Volana:V")
@@ -42,7 +44,11 @@ final class Report {
                     out.append(line).append('\n');
                 }
             }
-            process.destroy();
+            if (process.waitFor() != 0) {
+                out.append("\nlogcat : lecture impossible (accès root refusé ?)");
+            } else if (out.indexOf("Volana:") < 0) {
+                out.append("\nlogcat : aucune ligne du module. Redémarrez l'interface puis réessayez.");
+            }
         } catch (Exception e) {
             out.append("logcat: ").append(e.getMessage());
         }
