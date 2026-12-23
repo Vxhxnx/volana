@@ -1,5 +1,6 @@
 package io.github.vxhxnx.volana;
 
+import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -36,7 +37,7 @@ public class Hook implements IXposedHookLoadPackage {
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
         if (!SYSTEMUI.equals(lpparam.packageName)) return;
-        log("Volana 2.0.1: chargé dans System UI");
+        log("Volana 2.0.2: chargé dans System UI");
         try {
             XposedHelpers.findAndHookMethod(
                     "com.android.systemui.statusbar.policy.Clock", lpparam.classLoader,
@@ -343,6 +344,12 @@ public class Hook implements IXposedHookLoadPackage {
                 }
             }
         }, new IntentFilter(Config.ACTION), Config.PERMISSION, null, Context.RECEIVER_EXPORTED);
+        // L'application demande si le module est chargé.
+        context.registerReceiver(new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) {
+                if (isOrderedBroadcast()) setResultCode(Activity.RESULT_OK);
+            }
+        }, new IntentFilter(Config.PING), Config.PERMISSION, null, Context.RECEIVER_EXPORTED);
         receiverReady = true;
     }
 }

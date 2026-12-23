@@ -31,6 +31,7 @@ public class SettingsActivity extends Activity {
     private long redUntil;
     private TextView cometText;
     private TextView placeText;
+    private TextView inactive;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -46,6 +47,7 @@ public class SettingsActivity extends Activity {
         double p = Moon.phase(now);
         long full = Moon.nextFull(now);
         text("Volana", 28).setGravity(Gravity.CENTER_HORIZONTAL);
+        inactive = warning();
         Bitmap texture = null;
         try {
             texture = MoonView.loadTexture(this);
@@ -251,6 +253,41 @@ public class SettingsActivity extends Activity {
                 && now - prefs.getLong(Config.COMETS_TIME, 0) > 12 * 3600000L) {
             fetchComets();
         }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        checkModule();
+    }
+
+    /** Avertissement caché tant que le module répond. */
+    private TextView warning() {
+        TextView view = text(L.t("⚠ Module non actif : la lune ne peut pas s'afficher dans la barre d'état.\n\n"
+                + "1. Ouvrez LSPosed (Vector).\n2. Activez le module Volana.\n"
+                + "3. Cochez « Interface système ».\n4. Redémarrez le téléphone.",
+                "⚠ Module not active: the moon cannot show in the status bar.\n\n"
+                + "1. Open LSPosed (Vector).\n2. Enable the Volana module.\n"
+                + "3. Tick “System UI”.\n4. Reboot the phone."), 15);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(0xFF3A2410);
+        shape.setStroke(dp(1), 0xFFFFD68C);
+        shape.setCornerRadius(dp(16));
+        view.setBackground(shape);
+        view.setTextColor(0xFFFFE7BC);
+        view.setPadding(dp(16), dp(12), dp(16), dp(12));
+        view.setVisibility(android.view.View.GONE);
+        return view;
+    }
+
+    /** Seul le module, chargé dans l'interface système, répond à cette question. */
+    private void checkModule() {
+        sendOrderedBroadcast(new android.content.Intent(Config.PING).setPackage("com.android.systemui"),
+                null, new android.content.BroadcastReceiver() {
+                    @Override public void onReceive(android.content.Context c, android.content.Intent i) {
+                        inactive.setVisibility(getResultCode() == RESULT_OK
+                                ? android.view.View.GONE : android.view.View.VISIBLE);
+                    }
+                }, null, RESULT_CANCELED, null, null);
     }
 
     private void showPlace() {

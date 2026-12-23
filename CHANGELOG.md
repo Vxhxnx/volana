@@ -1,3 +1,8 @@
+## Volana 2.0.2
+
+- Plus de lune en double sur l'écran verrouillé / No more double moon on the lock screen.
+- Avertissement dans l'application quand le module n'est pas actif / The app warns when the module is not active.
+
 ## Volana 2.0.1
 
 - GPS : recherche jusqu'à 2 minutes, dernière position connue en secours, messages clairs / GPS: searches up to 2 minutes, falls back to the last known location, clearer messages.

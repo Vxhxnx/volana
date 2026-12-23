@@ -54,7 +54,7 @@ final class MoonView extends View {
         ring.setStyle(Paint.Style.STROKE);
     }
 
-    /** Position « au centre » : ne pas doubler la lune de l'écran verrouillé. */
+    /** Position « au centre » : jamais sur l'écran verrouillé. */
     void hideOnKeyguard() {
         hideOnKeyguard = true;
     }
@@ -83,9 +83,11 @@ final class MoonView extends View {
 
     private boolean watchBar() {
         if (clock != null && clock.getCurrentTextColor() != color) invalidate();
-        if (hideOnKeyguard) {
-            KeyguardManager keyguard = getContext().getSystemService(KeyguardManager.class);
-            int wanted = keyguard.isKeyguardLocked() ? INVISIBLE : VISIBLE;
+        // Lune de la barre d'état : masquée sur l'écran verrouillé quand celui-ci a déjà la sienne.
+        if (clock != null) {
+            boolean hide = (hideOnKeyguard || LockMoon.active())
+                    && getContext().getSystemService(KeyguardManager.class).isKeyguardLocked();
+            int wanted = hide ? INVISIBLE : VISIBLE;
             if (getVisibility() != wanted) setVisibility(wanted);
         }
         return true;

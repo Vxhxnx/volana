@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 
 final class Config {
     static final String ACTION = "io.github.vxhxnx.volana.CONFIG";
+    static final String PING = "io.github.vxhxnx.volana.PING"; // « le module est-il chargé ? »
     static final String PERMISSION = "io.github.vxhxnx.volana.permission.CONFIG";
     static final String PREFS = "lune_statusbar";
     static final String POSITION = "position"; // 0 = A (heure), 1 = B (centre), 2 = C (système), 3 = D, 4 = E (avant / après le % batterie)

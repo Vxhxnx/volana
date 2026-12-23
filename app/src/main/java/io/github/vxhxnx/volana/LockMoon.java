@@ -22,6 +22,11 @@ final class LockMoon implements ViewTreeObserver.OnPreDrawListener {
     private View carrier;
     private boolean failed;
 
+    /** Vrai si la lune de l'écran verrouillé est en place. */
+    static boolean active() {
+        return current != null;
+    }
+
     /** Remplace l'installation précédente ; appelé aussi quand les réglages changent. */
     static void install(FrameLayout window, MoonView moon, int size) {
         if (current != null) current.remove();
