@@ -32,6 +32,9 @@ public class SettingsActivity extends Activity {
     private TextView cometText;
     private TextView placeText;
     private TextView inactive;
+    private Switch noticeSwitch;
+    private boolean moduleActive;
+    private static final int NOTIFY = 2;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -64,6 +67,21 @@ public class SettingsActivity extends Activity {
         centered(L.t("Prochaine pleine lune : ", "Next full moon: ")
                 + (full < 0 ? "-" : format(L.t("d MMMM 'vers' HH:mm", "d MMMM 'around' HH:mm"), full)),
                 15, 0xFFFFD68C);
+
+        noticeSwitch = toggle(L.t("Lune en notification (sans root)",
+                "Moon as a notification (no root)"), Config.NOTICE, false);
+        noticeSwitch.setOnCheckedChangeListener((b, checked) -> {
+            if (checked && android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(
+                    android.Manifest.permission.POST_NOTIFICATIONS)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},
+                        NOTIFY);
+                return;
+            }
+            setNotice(checked);
+        });
+        text(L.t("La phase du jour en blanc dans la barre d'état, place choisie par Android.",
+                "Today's phase in white in the status bar, placed by Android."), 13);
 
         Calendar midnight = Calendar.getInstance(Sky.ZONE);
         midnight.set(Calendar.HOUR_OF_DAY, 0);
@@ -248,6 +266,7 @@ public class SettingsActivity extends Activity {
         setContentView(scroll);
 
         Widgets.update(this);
+        Notice.update(this);
         FetchJob.schedule(this);
         if (prefs.getBoolean(Config.COMETS_ON, false)
                 && now - prefs.getLong(Config.COMETS_TIME, 0) > 12 * 3600000L) {
@@ -262,21 +281,36 @@ public class SettingsActivity extends Activity {
 
     /** Avertissement caché tant que le module répond. */
     private TextView warning() {
-        TextView view = text(L.t("⚠ Module non actif : la lune ne peut pas s'afficher dans la barre d'état.\n\n"
-                + "1. Ouvrez LSPosed (Vector).\n2. Activez le module Volana.\n"
-                + "3. Cochez « Interface système ».\n4. Redémarrez le téléphone.",
-                "⚠ Module not active: the moon cannot show in the status bar.\n\n"
-                + "1. Open LSPosed (Vector).\n2. Enable the Volana module.\n"
-                + "3. Tick “System UI”.\n4. Reboot the phone."), 15);
+        TextView view = text("", 15);
+        view.setPadding(dp(16), dp(12), dp(16), dp(12));
+        view.setVisibility(android.view.View.GONE);
+        return view;
+    }
+
+    /** Sans root, l'absence du module est normale : une simple ligne grise suffit. */
+    private void showWarning() {
+        inactive.setVisibility(moduleActive ? android.view.View.GONE : android.view.View.VISIBLE);
+        if (prefs.getBoolean(Config.NOTICE, false)) {
+            inactive.setBackground(null);
+            inactive.setTextColor(0xFF969EB4);
+            inactive.setText(L.t("Module non actif (normal sans root) : la lune est dans la notification.",
+                    "Module not active (normal without root): the moon is in the notification."));
+            return;
+        }
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(0xFF3A2410);
         shape.setStroke(dp(1), 0xFFFFD68C);
         shape.setCornerRadius(dp(16));
-        view.setBackground(shape);
-        view.setTextColor(0xFFFFE7BC);
-        view.setPadding(dp(16), dp(12), dp(16), dp(12));
-        view.setVisibility(android.view.View.GONE);
-        return view;
+        inactive.setBackground(shape);
+        inactive.setTextColor(0xFFFFE7BC);
+        inactive.setText(L.t("⚠ Module non actif : la lune ne peut pas s'afficher dans la barre d'état.\n\n"
+                + "Avec root :\n1. Ouvrez LSPosed (Vector).\n2. Activez le module Volana.\n"
+                + "3. Cochez « Interface système ».\n4. Redémarrez le téléphone.\n\n"
+                + "Sans root : activez « Lune en notification » ci-dessous.",
+                "⚠ Module not active: the moon cannot show in the status bar.\n\n"
+                + "With root:\n1. Open LSPosed (Vector).\n2. Enable the Volana module.\n"
+                + "3. Tick “System UI”.\n4. Reboot the phone.\n\n"
+                + "Without root: turn on “Moon as a notification” below."));
     }
 
     /** Seul le module, chargé dans l'interface système, répond à cette question. */
@@ -284,8 +318,8 @@ public class SettingsActivity extends Activity {
         sendOrderedBroadcast(new android.content.Intent(Config.PING).setPackage("com.android.systemui"),
                 null, new android.content.BroadcastReceiver() {
                     @Override public void onReceive(android.content.Context c, android.content.Intent i) {
-                        inactive.setVisibility(getResultCode() == RESULT_OK
-                                ? android.view.View.GONE : android.view.View.VISIBLE);
+                        moduleActive = getResultCode() == RESULT_OK;
+                        showWarning();
                     }
                 }, null, RESULT_CANCELED, null, null);
     }
@@ -323,7 +357,29 @@ public class SettingsActivity extends Activity {
         });
     }
 
+    private void setNotice(boolean on) {
+        prefs.edit().putBoolean(Config.NOTICE, on).apply();
+        Notice.update(this);
+        showWarning();
+        if (on && !getSystemService(android.app.NotificationManager.class)
+                .areNotificationsEnabled()) {
+            toast(L.t("Les notifications de Volana sont désactivées dans Android : activez-les.",
+                    "Volana notifications are turned off in Android: turn them on."));
+        }
+    }
+
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        if (code == NOTIFY) {
+            if (results.length > 0
+                    && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                setNotice(true);
+            } else {
+                noticeSwitch.setChecked(false);
+                toast(L.t("Autorisation refusée : autorisez les notifications dans les réglages d'Android.",
+                        "Permission denied: allow notifications in Android settings."));
+            }
+            return;
+        }
         if (Locator.allowed(this)) locate();
         else toast(L.t("Autorisation refusée : autorisez la position dans les réglages d'Android, ou saisissez-la.",
                 "Permission denied: allow location in Android settings, or type it in."));

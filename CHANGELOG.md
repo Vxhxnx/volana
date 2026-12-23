@@ -1,3 +1,7 @@
+## Volana 2.1
+
+- Sans root : la lune en notification, avec son icône dans la barre d'état / Without root: the moon as a notification, with its icon in the status bar.
+
 ## Volana 2.0.2
 
 - Plus de lune en double sur l'écran verrouillé / No more double moon on the lock screen.

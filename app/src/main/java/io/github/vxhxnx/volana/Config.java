@@ -24,6 +24,7 @@ final class Config {
     static final int DEFAULT_SIZE = 12;
     static final int DEFAULT_TINT = 1;
     static final String EVENTS = "events";           // icône à côté de la lune
+    static final String NOTICE = "notice";           // lune en notification (sans root)
     static final String ENGLISH = "english";
     static final String COMET_UNTIL = "comet_until"; // icône comète jusqu'à cette heure
     static final String COMETS = "comets";
@@ -34,6 +35,7 @@ final class Config {
     static void send(Context context, long redUntil) {
         SharedPreferences p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         Widgets.update(context);
+        Notice.update(context);
         Intent intent = new Intent(ACTION)
                 .setPackage("com.android.systemui")
                 .putExtra(POSITION, p.getInt(POSITION, 0))

@@ -101,11 +101,7 @@ public final class Widgets {
             text(canvas, paint, set, 670, 240, 46, WHITE, true, 250);
             if (event != Events.NONE) {
                 EventIcons.draw(canvas, paint, event, 390, 278, 44);
-                String label = event == Events.COMET ? L.t("Comète visible", "Comet visible")
-                        : Events.name(event == Events.SOLAR
-                        ? Events.day(now) : Events.night(now), event);
-                if (event == Events.SOLAR) label = L.t("Éclipse de soleil", "Solar eclipse");
-                text(canvas, paint, label, 446, 312, 30, GOLD, false, 490);
+                text(canvas, paint, label(now, event), 446, 312, 30, GOLD, false, 490);
             }
         } else {
             canvas.drawBitmap(moon, 36, (height - size) / 2f, paint);
@@ -115,6 +111,13 @@ public final class Widgets {
             if (event != Events.NONE) EventIcons.draw(canvas, paint, event, width - 100, 68, 64);
         }
         return out;
+    }
+
+    /** Nom court de l'événement en cours (widgets et notification). */
+    static String label(long now, int event) {
+        if (event == Events.COMET) return L.t("Comète visible", "Comet visible");
+        if (event == Events.SOLAR) return L.t("Éclipse de soleil", "Solar eclipse");
+        return Events.name(Events.night(now), event);
     }
 
     private static String hour(long time) {
