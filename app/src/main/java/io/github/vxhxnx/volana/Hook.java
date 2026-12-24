@@ -45,8 +45,8 @@ public class Hook implements IXposedHookLoadPackage {
                         @Override protected void afterHookedMethod(MethodHookParam param) {
                             TextView clock = (TextView) param.thisObject;
                             clock.post(() -> safeAttach(clock));
-                            // Au démarrage, la batterie et le pourcentage arrivent après
-                            // l'horloge : on replace la lune plusieurs fois.
+                            // At boot, the battery and percentage appear after
+                            // the clock: the moon is repositioned several times.
                             for (long delay : new long[]{3000, 10000, 30000}) {
                                 clock.postDelayed(() -> {
                                     if (clock.isAttachedToWindow() && statusBar(clock) != null) {
@@ -62,7 +62,7 @@ public class Hook implements IXposedHookLoadPackage {
         }
     }
 
-    // Une erreur ici ne doit jamais faire planter l'interface système.
+    // An error here must never crash the system UI.
     private void safeAttach(TextView clock) {
         try {
             attach(clock);
@@ -71,7 +71,7 @@ public class Hook implements IXposedHookLoadPackage {
         }
     }
 
-    /** Journal de Vector/LSPosed et journal Android (repris par « Partager le journal »). */
+    /** Vector/LSPosed log and Android log (collected by "Share log"). */
     static void log(String message) {
         XposedBridge.log(message);
         android.util.Log.i("Volana", message);
@@ -82,7 +82,7 @@ public class Hook implements IXposedHookLoadPackage {
                 .getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE);
     }
 
-    /** La barre d'état seulement, pas l'horloge du volet des réglages rapides. */
+    /** The status bar only, not the clock of the quick settings panel. */
     private static ViewGroup statusBar(View view) {
         for (ViewParent p = view.getParent(); p instanceof View; p = p.getParent()) {
             for (Class<?> c = p.getClass(); c != null; c = c.getSuperclass()) {
@@ -100,14 +100,14 @@ public class Hook implements IXposedHookLoadPackage {
         return out.toString();
     }
 
-    /** Structure de la barre d'état (noms de classes et d'identifiants), pour les autres ROM. */
+    /** Status bar structure (class names and identifiers), for other ROMs. */
     private static String tree(View view, int depth) {
         StringBuilder out = new StringBuilder(view.getClass().getSimpleName());
         if (view.getId() > 0) {
             try {
                 out.append('#').append(view.getResources().getResourceEntryName(view.getId()));
             } catch (RuntimeException ignored) {
-                // Identifiant sans nom.
+                // Identifier without a name.
             }
         }
         if (view instanceof ViewGroup && depth < 6) {
@@ -142,7 +142,7 @@ public class Hook implements IXposedHookLoadPackage {
             if (view.getVisibility() == View.VISIBLE) return (TextView) view;
             if (left == null) left = (TextView) view;
         }
-        // Aucune visible pour l'instant (démarrage) : celle de gauche, puis les rappels corrigent.
+        // None visible yet (boot): the left one, then the callbacks correct it.
         return left != null ? left : fallback;
     }
 
@@ -161,8 +161,8 @@ public class Hook implements IXposedHookLoadPackage {
             return;
         }
         clocks.add(clock);
-        // LineageOS a trois horloges (gauche, centre, droite) : se repérer sur celle affichée,
-        // quelle que soit celle qui a déclenché l'appel.
+        // LineageOS has three clocks (left, center, right): use the one being shown,
+        // whichever one triggered the call.
         clock = shownClock(bar, clock);
         Context context = clock.getContext();
         register(context.getApplicationContext());
@@ -248,8 +248,8 @@ public class Hook implements IXposedHookLoadPackage {
     }
 
     /**
-     * D : juste avant le pourcentage (à défaut, avant la batterie).
-     * E : tout au bout, après la batterie et le pourcentage, qu'il soit dedans ou à côté.
+     * D: just before the percentage (failing that, before the battery).
+     * E: at the very end, after the battery and percentage, whether it is inside or beside it.
      */
     private boolean nearBattery(ViewGroup bar, MoonView moon, LinearLayout.LayoutParams lp,
                                 boolean after) {
@@ -258,7 +258,7 @@ public class Hook implements IXposedHookLoadPackage {
         if (battery == null || !(battery.getParent() instanceof LinearLayout)) return false;
         LinearLayout container = (LinearLayout) battery.getParent();
         View percent = percentIn(battery);
-        // Pourcentage séparé de la batterie : le chercher à côté, puis un niveau plus haut.
+        // Percentage separate from the battery: look beside it, then one level up.
         ViewParent around = container;
         for (int level = 0; percent == null && level < 2 && around instanceof ViewGroup;
              level++, around = around.getParent()) {
@@ -267,7 +267,7 @@ public class Hook implements IXposedHookLoadPackage {
         if (after) {
             LinearLayout target = container;
             if (percent != null) {
-                // Remonter jusqu'au bloc horizontal qui contient la batterie et le pourcentage.
+                // Walk up to the horizontal block that holds the battery and percentage.
                 for (ViewParent p = container; p instanceof View && p != bar; p = p.getParent()) {
                     if (p instanceof LinearLayout && contains((View) p, percent)) {
                         target = (LinearLayout) p;
@@ -312,7 +312,7 @@ public class Hook implements IXposedHookLoadPackage {
         return false;
     }
 
-    /** Pour le journal : le bloc et ce qu'il contient. */
+    /** For the log: the block and what it contains. */
     private static String describe(ViewGroup group) {
         StringBuilder out = new StringBuilder(group.getClass().getSimpleName()).append(" [");
         for (int i = 0; i < group.getChildCount(); i++) {
@@ -321,7 +321,7 @@ public class Hook implements IXposedHookLoadPackage {
         return out.append(" ]").toString();
     }
 
-    /** Reçoit les réglages de l'application et les applique sans redémarrer. */
+    /** Receives the app settings and applies them without a restart. */
     private void register(Context context) {
         if (receiverReady || context == null) return;
         context.registerReceiver(new BroadcastReceiver() {
@@ -352,7 +352,7 @@ public class Hook implements IXposedHookLoadPackage {
                 }
             }
         }, new IntentFilter(Config.ACTION), Config.PERMISSION, null, Context.RECEIVER_EXPORTED);
-        // L'application demande si le module est chargé.
+        // The app asks whether the module is loaded.
         context.registerReceiver(new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) {
                 if (isOrderedBroadcast()) setResultCode(Activity.RESULT_OK);

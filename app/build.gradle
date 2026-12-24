@@ -10,7 +10,7 @@ android {
         versionCode 26
         versionName '2.3'
     }
-    // La clé de signature reste hors du dépôt : sans elle, l'APK de publication n'est pas signé.
+    // The signing key stays out of the repository: without it, the release APK is not signed.
     signingConfigs {
         release {
             def path = System.getenv('KEYSTORE_FILE')

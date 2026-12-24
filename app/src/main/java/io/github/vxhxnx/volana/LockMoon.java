@@ -10,7 +10,7 @@ import android.widget.FrameLayout;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
 
-/** Petite lune en haut de l'écran verrouillé, juste après le nom de l'opérateur. */
+/** Small moon at the top of the lock screen, right after the carrier name. */
 final class LockMoon implements ViewTreeObserver.OnPreDrawListener {
     private static final String SYSTEMUI = "com.android.systemui";
 
@@ -22,12 +22,12 @@ final class LockMoon implements ViewTreeObserver.OnPreDrawListener {
     private View carrier;
     private boolean failed;
 
-    /** Vrai si la lune de l'écran verrouillé est en place. */
+    /** True if the lock screen moon is in place. */
     static boolean active() {
         return current != null;
     }
 
-    /** Remplace l'installation précédente ; appelé aussi quand les réglages changent. */
+    /** Replaces the previous installation; also called when the settings change. */
     static void install(FrameLayout window, MoonView moon, int size) {
         if (current != null) current.remove();
         current = null;
@@ -63,7 +63,7 @@ final class LockMoon implements ViewTreeObserver.OnPreDrawListener {
     }
 
     @Override public boolean onPreDraw() {
-        // Une erreur ici ne doit jamais faire planter l'interface système.
+        // An error here must never crash the system UI.
         try {
             if (carrier == null || !carrier.isAttachedToWindow()) {
                 carrier = byName("keyguard_carrier_text");
@@ -85,7 +85,7 @@ final class LockMoon implements ViewTreeObserver.OnPreDrawListener {
         return true;
     }
 
-    /** Remonte jusqu'à la fenêtre du volet, qui contient l'écran verrouillé. */
+    /** Walks up to the shade window, which contains the lock screen. */
     static FrameLayout windowOf(View view) {
         for (ViewParent p = view.getParent(); p instanceof View; p = p.getParent()) {
             if (p instanceof FrameLayout

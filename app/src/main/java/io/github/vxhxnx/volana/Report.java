@@ -7,11 +7,11 @@ import android.os.Build;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 
-/** Journal de débogage à partager. Ne contient jamais la position. */
+/** Debug log to share. Never contains the position. */
 final class Report {
     private Report() {}
 
-    /** Demande l'accès root : jamais sur le fil principal. */
+    /** Asks for root access: never on the main thread. */
     static String build(Context context) {
         SharedPreferences p = context.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE);
         StringBuilder out = new StringBuilder();
@@ -20,7 +20,7 @@ final class Report {
             version = context.getPackageManager()
                     .getPackageInfo(context.getPackageName(), 0).versionName;
         } catch (Exception ignored) {
-            // La version reste inconnue.
+            // The version stays unknown.
         }
         out.append("Volana ").append(version)
                 .append("\n").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)

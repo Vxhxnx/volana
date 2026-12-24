@@ -7,7 +7,7 @@ import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
 
-/** Cherche les comètes une fois par jour, quand il y a du réseau. */
+/** Looks for comets once a day, when there is a network. */
 public class FetchJob extends JobService {
     private static final int ID = 1;
 

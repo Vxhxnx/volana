@@ -2,7 +2,7 @@ package io.github.vxhxnx.volana;
 
 import java.util.Locale;
 
-/** Français ou anglais, au choix dans les réglages. */
+/** French or English, chosen in the settings. */
 final class L {
     static boolean en;
 

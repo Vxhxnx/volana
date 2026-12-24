@@ -12,12 +12,12 @@ import android.os.Looper;
 
 import java.util.function.BiConsumer;
 
-/** Position du téléphone, sans les services Google : GPS et réseau d'Android. */
+/** Phone position without Google services: Android GPS and network. */
 final class Locator {
     static final int FOUND = 0, LAST_KNOWN = 1, OFF = 2, NO_SIGNAL = 3;
     private static final long TIMEOUT = 120000L;
     private static boolean searching;
-    /** Déroulement de la dernière recherche, pour le journal : jamais de coordonnées. */
+    /** How the last search went, for the log: never any coordinates. */
     static String trace = "aucune recherche";
 
     private Locator() {}
@@ -28,8 +28,8 @@ final class Locator {
     }
 
     /**
-     * Écoute toutes les sources jusqu'à la première position, pendant deux minutes au plus,
-     * puis se rabat sur la dernière position connue du téléphone. Fil principal.
+     * Listens to all sources until the first position, for two minutes at most,
+     * then falls back to the phone's last known position. Main thread.
      */
     static void find(Context context, BiConsumer<Location, Integer> result) {
         if (searching) return;
@@ -75,7 +75,7 @@ final class Locator {
             try {
                 manager.requestLocationUpdates(provider, 1000, 0, listener[0], Looper.getMainLooper());
             } catch (SecurityException | IllegalArgumentException e) {
-                // GPS refusé avec la position approximative seulement : on écoute les autres.
+                // GPS refused with approximate position only: listen to the others.
                 trace += " refused=" + provider;
             }
         }
@@ -89,7 +89,7 @@ final class Locator {
                 Location known = manager.getLastKnownLocation(provider);
                 if (known != null && (best == null || known.getTime() > best.getTime())) best = known;
             } catch (SecurityException | IllegalArgumentException e) {
-                // Source non autorisée.
+                // Source not allowed.
             }
         }
         return best;

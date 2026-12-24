@@ -5,13 +5,13 @@ import android.content.SharedPreferences;
 import java.util.Locale;
 import java.util.TimeZone;
 
-/** Le lieu d'observation : il donne l'hémisphère, les levers, couchers et événements. */
+/** The observation place: it gives the hemisphere, rise and set times and events. */
 final class Place {
     private Place() {}
 
     static boolean chosen(SharedPreferences p) { return p.contains(Config.LAT); }
 
-    /** À appeler avant tout calcul, dans l'application comme dans l'interface système. */
+    /** To call before any computation, in the app as in the system UI. */
     static void load(SharedPreferences p) {
         apply(p.getFloat(Config.LAT, (float) Sky.DEFAULT_LAT),
                 p.getFloat(Config.LON, (float) Sky.DEFAULT_LON));

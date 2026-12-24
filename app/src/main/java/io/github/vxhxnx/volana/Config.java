@@ -6,39 +6,39 @@ import android.content.SharedPreferences;
 
 final class Config {
     static final String ACTION = "io.github.vxhxnx.volana.CONFIG";
-    static final String PING = "io.github.vxhxnx.volana.PING"; // « le module est-il chargé ? »
+    static final String PING = "io.github.vxhxnx.volana.PING"; // "is the module loaded?"
     static final String PERMISSION = "io.github.vxhxnx.volana.permission.CONFIG";
     static final String PREFS = "lune_statusbar";
-    static final String POSITION = "position"; // 0 = A (heure), 1 = B (centre), 2 = C (système), 3 = D, 4 = E (avant / après le % batterie)
-    static final String SIZE = "size";         // diamètre en dp
-    static final String OFFSET = "offset";     // décalage horizontal en dp
+    static final String POSITION = "position"; // 0 = A (clock), 1 = B (center), 2 = C (system), 3 = D, 4 = E (before / after the battery %)
+    static final String SIZE = "size";         // diameter in dp
+    static final String OFFSET = "offset";     // horizontal offset in dp
     static final String LAT = "lat";
     static final String LON = "lon";
-    static final String COMETS_ON = "comets_on"; // recherche Internet, désactivée au départ
+    static final String COMETS_ON = "comets_on"; // Internet search, off by default
     static final String STYLE = "style";       // 0 = simple, 1 = A, 2 = B, 3 = C
-    static final String TINT = "tint";         // 0 = argent, 1 = ivoire, 2 = dorée
-    static final String LOCK_TOP = "lock_top";     // écran verrouillé, en haut
-    static final String PALE = "pale";         // pâlit sous l'horizon
-    static final String SKY = "sky";           // 0 = naturelle, 1 = simple, 2 = fixe
+    static final String TINT = "tint";         // 0 = silver, 1 = ivory, 2 = gold
+    static final String LOCK_TOP = "lock_top";     // lock screen, at the top
+    static final String PALE = "pale";         // fades below the horizon
+    static final String SKY = "sky";           // 0 = natural, 1 = simple, 2 = fixed
     static final String HALO = "halo";
-    static final String ANIM = "anim";         // animations, la nuit seulement
-    static final String SPARKS = "sparks";     // petites étoiles
+    static final String ANIM = "anim";         // animations, at night only
+    static final String SPARKS = "sparks";     // tiny stars
     static final String SPARK_SIZE = "spark_size"; // 0, 1, 2
-    static final String AGENDA = "agenda";     // calendrier Volana dans l'agenda du téléphone
+    static final String AGENDA = "agenda";     // Volana calendar in the phone's calendar app
     static final String AGENDA_TIME = "agenda_time";
-    static final String RED_UNTIL = "red_until"; // aperçu de la lune rouge (heure de fin)
-    static final String SUN = "sun";           // levers et couchers du soleil dans l'appli
+    static final String RED_UNTIL = "red_until"; // red moon preview (end time)
+    static final String SUN = "sun";           // sunrise and sunset times in the app
     static final int DEFAULT_SIZE = 12;
     static final int DEFAULT_TINT = 1;
-    static final String EVENTS = "events";           // icône à côté de la lune
-    static final String NOTICE = "notice";           // lune en notification (sans root)
+    static final String EVENTS = "events";           // icon next to the moon
+    static final String NOTICE = "notice";           // moon as a notification (no root)
     static final String ENGLISH = "english";
-    static final String COMET_UNTIL = "comet_until"; // icône comète jusqu'à cette heure
+    static final String COMET_UNTIL = "comet_until"; // comet icon until this time
     static final String COMETS = "comets";
     static final String COMETS_TIME = "comets_time";
     static final String COMETS_ERROR = "comets_error";
 
-    /** Envoie tous les réglages de l'application à l'interface système. */
+    /** Sends all the app settings to the system UI. */
     static void send(Context context, long redUntil) {
         SharedPreferences p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         Widgets.update(context);

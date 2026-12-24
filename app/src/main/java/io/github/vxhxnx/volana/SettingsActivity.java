@@ -121,7 +121,7 @@ public class SettingsActivity extends Activity {
         for (long night = tonight; night < tonight + 400 && listed < 8; night++) {
             int type = Events.of(night);
             String name = type == Events.NONE ? "" : Events.name(night, type);
-            // Une rencontre de planètes dure plusieurs nuits : une seule ligne.
+            // A planetary encounter lasts several nights: a single line.
             boolean repeated = name.equals(last);
             last = name;
             if (type == Events.NONE || repeated) continue;
@@ -330,7 +330,7 @@ public class SettingsActivity extends Activity {
         checkModule();
     }
 
-    /** Avertissement caché tant que le module répond. */
+    /** Warning hidden as long as the module answers. */
     private TextView warning() {
         TextView view = text("", 15);
         view.setPadding(dp(16), dp(12), dp(16), dp(12));
@@ -338,7 +338,7 @@ public class SettingsActivity extends Activity {
         return view;
     }
 
-    /** Sans root, l'absence du module est normale : une simple ligne grise suffit. */
+    /** Without root, the missing module is normal: a simple grey line is enough. */
     private void showWarning() {
         inactive.setVisibility(moduleActive ? android.view.View.GONE : android.view.View.VISIBLE);
         if (prefs.getBoolean(Config.NOTICE, false)) {
@@ -364,7 +364,7 @@ public class SettingsActivity extends Activity {
                 + "Without root: turn on “Moon as a notification” below."));
     }
 
-    /** Seul le module, chargé dans l'interface système, répond à cette question. */
+    /** Only the module, loaded in the system UI, answers this question. */
     private void checkModule() {
         sendOrderedBroadcast(new android.content.Intent(Config.PING).setPackage("com.android.systemui"),
                 null, new android.content.BroadcastReceiver() {
@@ -564,7 +564,7 @@ public class SettingsActivity extends Activity {
         return view;
     }
 
-    /** Sous le calendrier : le jour touché, son événement et ses notes. */
+    /** Under the calendar: the tapped day, its event and its notes. */
     private void showDay() {
         dayPanel.removeAllViews();
         if (chosen == null) return;
@@ -691,7 +691,7 @@ public class SettingsActivity extends Activity {
                                 showDay();
                             }).show());
         }
-        // Un appui à côté ne doit pas faire perdre ce qui est écrit.
+        // A tap outside must not lose what has been written.
         dialog.setCanceledOnTouchOutside(false);
         dialog.show();
     }
@@ -701,7 +701,7 @@ public class SettingsActivity extends Activity {
                 + String.format(java.util.Locale.ROOT, "%02d:%02d", n.hour, n.minute);
     }
 
-    /** Ouvre l'agenda avec l'événement prérempli ; l'utilisateur valide. */
+    /** Opens the calendar app with the event prefilled; the user confirms. */
     private void addToAgenda(Notes.Note n) {
         boolean timed = n.mode == Notes.AT_TIME;
         java.time.LocalDate date = java.time.LocalDate.parse(n.date);
@@ -774,7 +774,7 @@ public class SettingsActivity extends Activity {
 
     private int tint() { return prefs.getInt(Config.TINT, Config.DEFAULT_TINT); }
 
-    /** L'appli montre toujours une lune en couleur. */
+    /** The app always shows a color moon. */
     private int appStyle() {
         int style = prefs.getInt(Config.STYLE, 0);
         return style > 0 ? style : MoonPixels.BRIGHT;
@@ -814,8 +814,8 @@ public class SettingsActivity extends Activity {
 
     private void radios(String[] labels, String key, int fallback) {
         RadioGroup group = new RadioGroup(this);
-        // Ne pas restaurer l'état au changement de langue : les numéros se répètent d'un groupe
-        // à l'autre et les réglages se modifiaient tout seuls.
+        // Do not restore the state on language change: ids repeat from one group
+        // to another and the settings were changing by themselves.
         group.setSaveFromParentEnabled(false);
         for (int i = 0; i < labels.length; i++) {
             RadioButton button = new RadioButton(this);
@@ -863,7 +863,7 @@ public class SettingsActivity extends Activity {
         if (calendar != null) calendar.update(Sky.south(), tint(), appStyle());
     }
 
-    /** Redémarre uniquement System UI (demande l'accès root). */
+    /** Restarts System UI only (asks for root access). */
     private void restartSystemUi() {
         new Thread(() -> {
             int code;

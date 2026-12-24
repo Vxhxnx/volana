@@ -28,7 +28,7 @@ jobs:
         with:
           name: apk
           path: app/build/outputs/apk/release/*.apk
-      # Publication à la demande seulement (bouton « Run workflow »), et avec la clé.
+      # Publishing on demand only ("Run workflow" button), and with the key.
       - name: Publier
         if: github.event_name == 'workflow_dispatch' && env.KEYSTORE_B64 != ''
         env:

@@ -12,7 +12,7 @@ import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
 
-/** Notes du calendrier, gardées sur le téléphone. */
+/** Calendar notes, kept on the phone. */
 final class Notes {
     static final int AT_TIME = 0, ALL_DAY = 1, NO_TIME = 2;
 
@@ -104,7 +104,7 @@ final class Notes {
         return text(all(context));
     }
 
-    /** Ajoute les notes d'un fichier exporté ; celles de même numéro sont remplacées. */
+    /** Adds the notes of an exported file; those with the same id are replaced. */
     static int restore(Context context, String file) throws JSONException {
         List<Note> added = parse(file), notes = all(context);
         for (Note a : added) {

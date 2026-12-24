@@ -8,7 +8,7 @@ import android.view.View;
 
 import java.util.Calendar;
 
-/** Un mois, avec la lune de chaque soir (21 h, heure du téléphone). */
+/** One month, with each evening's moon (9 pm, phone time). */
 final class CalendarView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Bitmap texture;
@@ -84,7 +84,7 @@ final class CalendarView extends View {
         invalidate();
     }
 
-    /** Case du 1er du mois : 0 = lundi. */
+    /** Cell of the 1st of the month: 0 = Monday. */
     private int offset() {
         return (month.get(Calendar.DAY_OF_WEEK) + 5) % 7;
     }

@@ -17,7 +17,7 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 
-/** Un calendrier « Volana » local dans l'agenda du téléphone : phases et événements d'un an. */
+/** A local "Volana" calendar in the phone's calendar app: one year of phases and events. */
 final class Agenda {
     private static final String ACCOUNT = "Volana";
     private static final long DAY = 86400000L;
@@ -76,7 +76,7 @@ final class Agenda {
         }
     }
 
-    /** Refait le contenu ; le calendrier lui-même reste (et son réglage « masqué »). */
+    /** Rewrites the content; the calendar itself stays (along with its "hidden" setting). */
     static synchronized boolean sync(Context context) {
         SharedPreferences p = context.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE);
         if (!p.getBoolean(Config.AGENDA, false) || !allowed(context)) return false;

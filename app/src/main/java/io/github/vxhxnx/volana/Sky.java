@@ -2,14 +2,14 @@ package io.github.vxhxnx.volana;
 
 import java.util.TimeZone;
 
-/** Lune et Soleil vus d'un lieu donné, sans Internet. Sans dépendance Android. */
+/** Moon and Sun seen from a given place, without Internet. No Android dependency. */
 final class Sky {
-    /** Lieu par défaut tant qu'aucune position n'est choisie. */
+    /** Default place as long as no position is chosen. */
     static final double DEFAULT_LAT = -18.9, DEFAULT_LON = 47.5;
     static volatile double LAT = DEFAULT_LAT, LON = DEFAULT_LON;
     static volatile TimeZone ZONE = TimeZone.getDefault();
 
-    /** Éclipses totales de lune de 2028 à 2040 : début et fin de la phase rouge (UTC, ms). */
+    /** Total lunar eclipses from 2028 to 2040: start and end of the red phase (UTC, ms). */
     static final long[][] ECLIPSES = {
             {1861892185000L, 1861896445000L}, {1877135472000L, 1877141592000L},
             {1892499264000L, 1892502564000L}, {1966516831000L, 1966520791000L},
@@ -19,7 +19,7 @@ final class Sky {
             {2221642726000L, 2221648246000L}, {2236875530000L, 2236880810000L},
     };
 
-    /** {D, M, M', F, coefficient en millionièmes de degré} : longitude (Meeus, tableau 47.A). */
+    /** {D, M, M', F, coefficient in millionths of a degree}: longitude (Meeus, table 47.A). */
     private static final int[][] LONGITUDE = {
             {0, 0, 1, 0, 6288774}, {2, 0, -1, 0, 1274027}, {2, 0, 0, 0, 658314}, {0, 0, 2, 0, 213618},
             {0, 1, 0, 0, -185116}, {0, 0, 0, 2, -114332}, {2, 0, -2, 0, 58793}, {2, -1, -1, 0, 57066},
@@ -30,7 +30,7 @@ final class Sky {
             {2, 0, 2, 0, 3994}, {4, 0, 0, 0, 3861}, {2, 0, -3, 0, 3665}, {0, 1, -2, 0, -2689},
             {2, 0, -1, 2, -2602}, {2, -1, -2, 0, 2390}, {1, 0, 1, 0, -2348}, {2, -2, 0, 0, 2236},
     };
-    /** Latitude (Meeus, tableau 47.B). */
+    /** Latitude (Meeus, table 47.B). */
     private static final int[][] LATITUDE = {
             {0, 0, 0, 1, 5128122}, {0, 0, 1, 1, 280602}, {0, 0, 1, -1, 277693}, {2, 0, 0, -1, 173237},
             {2, 0, -1, 1, 55413}, {2, 0, -1, -1, 46271}, {2, 0, 0, 1, 32573}, {0, 0, 2, 1, 17198},
@@ -48,7 +48,7 @@ final class Sky {
 
     private static double jd(long millis) { return millis / 86400000.0 + 2440587.5; }
 
-    /** Siècles depuis J2000, en temps des éphémérides (environ 70 s d'avance sur l'heure UTC). */
+    /** Centuries since J2000, in ephemeris time (about 70 s ahead of UTC). */
     private static double centuries(long millis) {
         return (jd(millis) + 70 / 86400.0 - 2451545.0) / 36525;
     }
@@ -57,7 +57,7 @@ final class Sky {
         return 280.46061837 + 360.98564736629 * (jd(millis) - 2451545.0) + LON;
     }
 
-    /** Coordonnées équatoriales rectangulaires d'un astre donné par ses coordonnées écliptiques. */
+    /** Rectangular equatorial coordinates of a body given by its ecliptic coordinates. */
     private static double[] equatorial(long millis, double lambda, double beta, double distance) {
         double eps = 23.439 - 0.013 * centuries(millis);
         double x = cos(beta) * cos(lambda), y = cos(beta) * sin(lambda), z = sin(beta);
@@ -65,7 +65,7 @@ final class Sky {
                 distance * (y * sin(eps) + z * cos(eps))};
     }
 
-    /** Hauteur au-dessus de l'horizon, en degrés, d'un astre de coordonnées écliptiques données. */
+    /** Altitude above the horizon, in degrees, of a body with the given ecliptic coordinates. */
     static double altitude(long millis, double lambda, double beta) {
         double[] v = equatorial(millis, lambda, beta, 1);
         double ra = Math.toDegrees(Math.atan2(v[1], v[0]));
@@ -74,7 +74,7 @@ final class Sky {
         return Math.toDegrees(Math.asin(sin(LAT) * sin(dec) + cos(LAT) * cos(dec) * cos(hour)));
     }
 
-    /** {longitude, latitude, distance en km} de la lune. */
+    /** The moon's {longitude, latitude, distance in km}. */
     static double[] moonEcliptic(long millis) {
         double t = centuries(millis);
         double l = 218.3164477 + 481267.88123421 * t;
@@ -82,7 +82,7 @@ final class Sky {
         double m = 357.5291092 + 35999.0502909 * t;
         double mp = 134.9633964 + 477198.8675055 * t;
         double f = 93.2720950 + 483202.0175233 * t;
-        double e = 1 - 0.002516 * t; // excentricité de l'orbite terrestre
+        double e = 1 - 0.002516 * t; // eccentricity of the Earth's orbit
         double lambda = 0, beta = 0;
         for (int[] k : LONGITUDE) {
             lambda += k[4] * (k[1] == 0 ? 1 : Math.abs(k[1]) == 1 ? e : e * e)
@@ -109,7 +109,7 @@ final class Sky {
                 + 0.019993 * sin(2 * m) - 0.0057;
     }
 
-    /** Positive quand le bord supérieur de la lune est au-dessus de l'horizon. */
+    /** Positive when the upper limb of the moon is above the horizon. */
     static double moonHeight(long millis) {
         double[] moon = moonEcliptic(millis);
         double parallax = Math.toDegrees(Math.asin(6378.14 / moon[2]));
@@ -121,8 +121,8 @@ final class Sky {
     }
 
     /**
-     * Soleil et lune vus du lieu : part du diamètre solaire cachée (0 si aucune),
-     * ou -1 si le soleil est couché.
+     * Sun and moon seen from the place: hidden fraction of the solar diameter (0 if none),
+     * or -1 if the sun has set.
      */
     static double solarCover(long millis) {
         double[] moon = moonEcliptic(millis);
@@ -151,7 +151,7 @@ final class Sky {
         return Math.max(0, (moonRadius + sunRadius - gap) / (2 * sunRadius));
     }
 
-    /** {lever, coucher} dans les 24 h qui suivent dayStart ; -1 si cela n'arrive pas ce jour-là. */
+    /** {rise, set} within the 24 h after dayStart; -1 if it does not happen that day. */
     static long[] riseSet(long dayStart, boolean moon) {
         long[] out = {-1, -1};
         long step = 600000L;
@@ -177,7 +177,7 @@ final class Sky {
         return false;
     }
 
-    /** Prochaine éclipse totale dont la lune est levée ici, ou null. */
+    /** Next total eclipse with the moon up here, or null. */
     static long[] nextVisibleEclipse(long from) {
         for (long[] e : ECLIPSES) {
             if (e[1] < from) continue;

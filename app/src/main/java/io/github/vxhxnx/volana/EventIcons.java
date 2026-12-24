@@ -4,7 +4,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 
-/** Les petits dessins des événements, dans un carré de côté s. */
+/** The small event drawings, in a square of side s. */
 final class EventIcons {
     private static final int GOLD = 0xFFFFD68C;
 

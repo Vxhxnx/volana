@@ -1,9 +1,9 @@
 package io.github.vxhxnx.volana;
 
-/** Dessin pixel par pixel des trois styles en couleur. Sans dépendance Android. */
+/** Pixel by pixel drawing of the three color styles. No Android dependency. */
 final class MoonPixels {
     static final int CURRENT = 1, BRIGHT = 2, FLAT = 3;
-    private static final int[][] TINTS = { // argent, ivoire, dorée pour chaque style
+    private static final int[][] TINTS = { // silver, ivory, gold for each style
             {0xE1E8F5, 0xFFF4DA, 0xFFD078},
             {0xF0F5FF, 0xFFF7E3, 0xFFD885},
             {0xE1E8F5, 0xFFF0C8, 0xFFD06E},
@@ -14,7 +14,7 @@ final class MoonPixels {
 
     private MoonPixels() {}
 
-    /** tex : image carrée d x d du disque (nord en haut) ; renvoie des pixels ARGB. */
+    /** tex: square d x d image of the disk (north up); returns ARGB pixels. */
     static int[] render(int[] tex, int d, double phase, boolean south, int tint, int style,
                         boolean red, float contrast) {
         int[] out = new int[d * d];
@@ -23,7 +23,7 @@ final class MoonPixels {
         float sx = (float) Math.sin(2 * Math.PI * phase) * (south ? -1 : 1);
         float sz = (float) -Math.cos(2 * Math.PI * phase);
         boolean soft = style == CURRENT;
-        // Partie dans l'ombre : grise au croissant (lumière de la Terre), presque noire ensuite.
+        // Shadowed part: grey on a crescent (earthshine), almost black afterwards.
         float part = (float) (1 - Math.cos(2 * Math.PI * phase)) / 2;
         float earth = 7 + 75 * (1 - part) * (1 - part) * (0.45f + 0.55f * Math.min(1, part / 0.14f));
         for (int j = 0; j < d; j++) {
@@ -34,10 +34,10 @@ final class MoonPixels {
                 float alpha = Math.max(0f, Math.min(1f, (1 - r) * d / 2f + 0.5f));
                 if (alpha == 0) continue;
                 float z = (float) Math.sqrt(Math.max(0f, 1 - r * r));
-                // Vue du sud : le disque apparaît retourné de 180 degrés.
+                // Seen from the south: the disk appears rotated by 180 degrees.
                 int source = south ? d * d - 1 - (j * d + i) : j * d + i;
                 float value = tex[source] & 255;
-                float shade; // 1 = pleine couleur de la teinte
+                float shade; // 1 = full color of the tint
                 if (style == FLAT) {
                     shade = 1;
                     for (float[] s : SPOTS) {

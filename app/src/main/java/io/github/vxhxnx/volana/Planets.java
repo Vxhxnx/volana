@@ -1,6 +1,6 @@
 package io.github.vxhxnx.volana;
 
-/** Positions approchées des planètes (éléments orbitaux moyens du JPL, 1800-2050). */
+/** Approximate planet positions (JPL mean orbital elements, 1800-2050). */
 final class Planets {
     static final int VENUS = 0, MARS = 1, JUPITER = 2, SATURN = 3, MERCURY = 4;
     private static final double[][] EARTH = {
@@ -47,7 +47,7 @@ final class Planets {
                 sw * Math.sin(i) * x + cw * Math.sin(i) * y};
     }
 
-    /** {longitude, latitude} écliptiques vues de la Terre, en degrés, équinoxe de la date. */
+    /** Ecliptic {longitude, latitude} seen from the Earth, in degrees, equinox of date. */
     static double[] ecliptic(int planet, long millis) {
         double t = (millis / 86400000.0 + 2440587.5 - 2451545.0) / 36525;
         double[] p = heliocentric(ELEMENTS[planet], t), earth = heliocentric(EARTH, t);
@@ -56,7 +56,7 @@ final class Planets {
         return new double[]{lambda, Math.toDegrees(Math.atan2(z, Math.hypot(x, y)))};
     }
 
-    /** Écart apparent entre deux points écliptiques, en degrés. */
+    /** Apparent separation between two ecliptic points, in degrees. */
     static double separation(double[] a, double[] b) {
         double la = Math.toRadians(a[1]), lb = Math.toRadians(b[1]);
         double c = Math.sin(la) * Math.sin(lb)

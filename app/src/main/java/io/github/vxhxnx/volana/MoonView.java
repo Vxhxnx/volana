@@ -12,11 +12,11 @@ import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.TextView;
 
-/** Petite lune de la barre d'état et de l'écran verrouillé. */
+/** Small moon of the status bar and lock screen. */
 final class MoonView extends View {
-    private static final float BURST = 5f; // secondes d'animation
+    private static final float BURST = 5f; // seconds of animation
 
-    private final TextView clock; // null hors de la barre d'état
+    private final TextView clock; // null outside the status bar
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Bitmap texture;
@@ -37,7 +37,7 @@ final class MoonView extends View {
     private double imagePhase;
     private boolean imageRed;
 
-    /** Lit l'image de la lune dans l'APK ; contexte = celui de l'application. */
+    /** Reads the moon image from the APK; context = the app's own. */
     static Bitmap loadTexture(Context own) throws java.io.IOException {
         try (java.io.InputStream in = own.getAssets().open("moon.png")) {
             return BitmapFactory.decodeStream(in);
@@ -66,7 +66,7 @@ final class MoonView extends View {
         this.sparks = sparks;
     }
 
-    /** Quelques secondes d'animation, la nuit seulement, puis plus rien ne bouge. */
+    /** A few seconds of animation, at night only, then nothing moves anymore. */
     private void burst() {
         if (!anim || !Look.night(System.currentTimeMillis())) return;
         burstStart = android.os.SystemClock.uptimeMillis();
@@ -81,12 +81,12 @@ final class MoonView extends View {
         }
     }
 
-    /** Position « au centre » : jamais sur l'écran verrouillé. */
+    /** "Center" position: never on the lock screen. */
     void hideOnKeyguard() {
         hideOnKeyguard = true;
     }
 
-    // Chaque minute : lever, coucher et éclipse.
+    // Every minute: rise, set and eclipse.
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
             removeCallbacks(this);
@@ -107,12 +107,12 @@ final class MoonView extends View {
         }
     };
 
-    // Suit la couleur de l'heure (barre claire ou foncée) et le verrouillage.
+    // Follows the clock color (light or dark bar) and the lock state.
     private final ViewTreeObserver.OnPreDrawListener watch = this::watchBar;
 
     private boolean watchBar() {
         if (clock != null && clock.getCurrentTextColor() != color) invalidate();
-        // Lune de la barre d'état : masquée sur l'écran verrouillé quand celui-ci a déjà la sienne.
+        // Status bar moon: hidden on the lock screen when that one already has its own.
         if (clock != null) {
             boolean hide = (hideOnKeyguard || LockMoon.active())
                     && getContext().getSystemService(KeyguardManager.class).isKeyguardLocked();
@@ -143,14 +143,14 @@ final class MoonView extends View {
         if (visible && isAttachedToWindow()) post(refresh);
     }
 
-    /** Marge de chaque côté pour les petites étoiles (barre d'état seulement). */
+    /** Margin on each side for the tiny stars (status bar only). */
     private int margin(int height) {
         return clock != null && anim && sparks ? Math.round(height * 0.22f) : 0;
     }
 
-    /** Plus large les nuits d'événement (sauf super lune : une lueur), pour le dessin à droite. */
+    /** Wider on event nights (except supermoon: a glow), for the drawing on the right. */
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
-        // L'écran verrouillé propose toute la hauteur de la barre : seule la taille voulue compte.
+        // The lock screen offers the full bar height: only the wanted size counts.
         ViewGroup.LayoutParams lp = getLayoutParams();
         int height = lp != null && lp.height > 0 ? lp.height : MeasureSpec.getSize(heightSpec);
         boolean beside = event != Events.NONE && event != Events.SUPERMOON
@@ -171,7 +171,7 @@ final class MoonView extends View {
         canvas.save();
         canvas.translate(pad, 0);
         boolean supermoon = event == Events.SUPERMOON;
-        // La lueur a besoin d'un peu de place : la lune rétrécit. Le halo : écran verrouillé seulement.
+        // The glow needs a bit of room: the moon shrinks. The halo: lock screen only.
         boolean micro = event == Events.MICROMOON;
         if (supermoon || micro || (halo && clock == null)) {
             int inset = Math.round(full * (micro ? 0.15f : 0.09f));
@@ -201,7 +201,7 @@ final class MoonView extends View {
         }
     }
 
-    /** Petites étoiles qui viennent et s'effacent ; étoile filante les nuits de pluie d'étoiles. */
+    /** Tiny stars that come and fade away; a shooting star on meteor shower nights. */
     private void drawBurst(Canvas canvas, float t) {
         float w = getWidth(), h = getHeight(), edge = Math.max(margin(getHeight()), h * 0.12f);
         if (sparks) {
@@ -255,7 +255,7 @@ final class MoonView extends View {
             double angle = -Math.PI / 2 + Math.PI * i / n;
             double h = r * Math.cos(angle);
             double t = Math.cos(2 * Math.PI * p) * h;
-            // Vue de l'hémisphère sud : la lune croissante est éclairée à gauche.
+            // Southern hemisphere view: the waxing moon is lit on the left.
             double a = p <= 0.5 ? -h : t;
             double b = p <= 0.5 ? -t : h;
             if (!south) { double old = a; a = -b; b = -old; }

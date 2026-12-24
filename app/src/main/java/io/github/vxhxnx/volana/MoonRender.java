@@ -5,7 +5,7 @@ import android.graphics.Bitmap;
 final class MoonRender {
     private MoonRender() {}
 
-    // Réduction par moitiés, pour éviter le scintillement en petite taille.
+    // Downscaling by halves, to avoid flickering at small sizes.
     private static Bitmap shrink(Bitmap source, int size) {
         Bitmap current = source;
         while (current.getWidth() / 2 >= size) {
@@ -19,7 +19,7 @@ final class MoonRender {
                          int style, boolean red) {
         int[] pixels = new int[size * size];
         shrink(texture, size).getPixels(pixels, 0, size, 0, 0, size, size);
-        // En petit, les mers sombres sont atténuées pour ne pas dessiner de fausse silhouette.
+        // At small sizes, the dark seas are softened so they don't draw a false silhouette.
         float contrast = size <= 96 ? 0.6f : 1.3f;
         return Bitmap.createBitmap(
                 MoonPixels.render(pixels, size, phase, south, tint, style, red, contrast),

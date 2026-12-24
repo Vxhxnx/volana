@@ -19,13 +19,13 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
 
-/** La lune sans root : une notification silencieuse dont la petite icône est la phase du jour. */
+/** The moon without root: a silent notification whose small icon is today's phase. */
 public final class Notice extends BroadcastReceiver {
     private static final String CHANNEL = "moon";
     private static final int ID = 1;
     private static final long HOUR = 3600000L;
 
-    /** Démarrage, mise à jour de l'appli, changement d'heure et rappel horaire. */
+    /** Boot, app update, time change and hourly reminder. */
     @Override public void onReceive(Context context, Intent intent) {
         update(context);
     }
@@ -47,7 +47,7 @@ public final class Notice extends BroadcastReceiver {
             manager.createNotificationChannel(new NotificationChannel(CHANNEL,
                     L.t("Lune", "Moon"), NotificationManager.IMPORTANCE_LOW));
             manager.notify(ID, build(context, p));
-            // Rappel inexact qui ne réveille pas le téléphone : la batterie ne le sent pas.
+            // Inexact alarm that does not wake the phone: the battery doesn't feel it.
             alarms.set(AlarmManager.RTC, System.currentTimeMillis() + HOUR, again);
         } catch (Exception e) {
             android.util.Log.w("Volana", "notification", e);
@@ -97,7 +97,7 @@ public final class Notice extends BroadcastReceiver {
         return format.format(new Date(time));
     }
 
-    /** Silhouette blanche sur fond transparent : Android n'accepte qu'une seule couleur. */
+    /** White silhouette on a transparent background: Android accepts a single color only. */
     private static Bitmap icon(double p, boolean south) {
         int size = 96;
         Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);

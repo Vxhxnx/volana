@@ -10,31 +10,31 @@ import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
 
-/** Apparence selon le ciel, lueurs et règle des animations. */
+/** Appearance according to the sky, glows and the animation rule. */
 final class Look {
     static final int NATURAL = 0, SIMPLE = 1, FIXED = 2;
     static final int GOLD = 0xFFBE5F, SILVER = 0xBECDF0, BLUE = 0x96B9F5;
 
-    /** Rayon des petites étoiles : très petites, petites, moyennes. */
+    /** Radius of the tiny stars: very small, small, medium. */
     static float sparkScale(int size) {
         return size == 2 ? 2.6f : size == 1 ? 1.8f : 1f;
     }
 
     private Look() {}
 
-    /** Ancien réglage « Pâlir sous l'horizon » désactivé : la lune reste fixe. */
+    /** Old "Fade below the horizon" setting turned off: the moon stays fixed. */
     static int sky(SharedPreferences p) {
         return p.getInt(Config.SKY, p.getBoolean(Config.PALE, true) ? NATURAL : FIXED);
     }
 
-    /** Opacité pour une hauteur de lune donnée, en degrés. */
+    /** Opacity for a given moon altitude, in degrees. */
     static float alpha(int sky, double height) {
         if (sky == FIXED) return 1f;
         if (height < 0) return 0.5f;
         return sky == SIMPLE ? 1f : (float) (0.5 + 0.5 * Math.min(1, height / 10));
     }
 
-    /** Orangée près de l'horizon en mode naturel, sinon null. */
+    /** Orange near the horizon in natural mode, otherwise null. */
     static ColorFilter lowTint(int sky, double height) {
         if (sky != NATURAL || height < 0 || height >= 10) return null;
         float w = (float) (height / 10);
@@ -47,7 +47,7 @@ final class Look {
         return new ColorMatrixColorFilter(m);
     }
 
-    /** Les animations ne jouent que la nuit, et jamais si Android les a désactivées. */
+    /** Animations only play at night, and never if Android has disabled them. */
     static boolean night(long now) {
         return Sky.sunHeight(now) < 0 && ValueAnimator.areAnimatorsEnabled();
     }

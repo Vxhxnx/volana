@@ -17,7 +17,7 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
 
-/** Les trois widgets : chacun est une image redessinée toutes les 30 minutes. */
+/** The three widgets: each one is an image redrawn every 30 minutes. */
 public final class Widgets {
     private static final int WHITE = 0xFFEEF0FA, GREY = 0xFFA0A8BE, GOLD = 0xFFFFD68C;
 
@@ -125,11 +125,11 @@ public final class Widgets {
         return out;
     }
 
-    /** Nom court de l'événement en cours (widgets et notification). */
+    /** Short name of the current event (widgets and notification). */
     static String label(long now, int event) {
         if (event == Events.COMET) return L.t("Comète visible", "Comet visible");
         if (event == Events.SOLAR) return L.t("Éclipse de soleil", "Solar eclipse");
-        // Une saison compte le jour même, les autres événements la nuit.
+        // A season counts on the day itself, the other events at night.
         return Events.name(event == Events.SEASON ? Events.day(now) : Events.night(now), event);
     }
 

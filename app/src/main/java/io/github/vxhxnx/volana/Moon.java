@@ -1,10 +1,10 @@
 package io.github.vxhxnx.volana;
 
-/** Calcul de la phase, hors ligne (formules de J. Meeus, termes principaux). */
+/** Phase computation, offline (J. Meeus formulas, main terms). */
 public final class Moon {
     private Moon() {}
 
-    /** 0 = nouvelle lune, 0.25 = premier quartier, 0.5 = pleine lune, 0.75 = dernier quartier. */
+    /** 0 = new moon, 0.25 = first quarter, 0.5 = full moon, 0.75 = last quarter. */
     public static double phase(long millis) {
         double t = (millis / 86400000.0 + 2440587.5 - 2451545.0) / 36525.0;
         double d = Math.toRadians(297.8501921 + 445267.1114034 * t);

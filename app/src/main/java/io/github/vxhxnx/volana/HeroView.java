@@ -8,7 +8,7 @@ import android.graphics.Paint;
 import android.os.SystemClock;
 import android.view.View;
 
-/** Grande lune du jour et son ciel : fixe le jour, animé la nuit. */
+/** Today's large moon and its sky: still by day, animated at night. */
 final class HeroView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint picture = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -52,7 +52,7 @@ final class HeroView extends View {
         invalidate();
     }
 
-    /** Le ciel change lentement : on le recalcule toutes les 30 secondes au plus. */
+    /** The sky changes slowly: it is recomputed every 30 seconds at most. */
     private void check() {
         long now = System.currentTimeMillis();
         if (checked != 0 && now - checked < 30000) return;
@@ -127,7 +127,7 @@ final class HeroView extends View {
         }
     }
 
-    /** Nuage décoratif : il ne montre pas la météo. */
+    /** Decorative cloud: it does not show the weather. */
     private void cloud(Canvas canvas, float p, float w, float y, float height) {
         float x = p * (w + 8 * height) - 4 * height;
         canvas.save();

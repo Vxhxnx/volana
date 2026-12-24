@@ -14,14 +14,14 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
-/** Comètes visibles du lieu choisi, d'après la base COBS (cobs.si). */
+/** Comets visible from the chosen place, based on the COBS database (cobs.si). */
 final class Comets {
-    private static final double LIMIT = 8; // visibles aux jumelles
+    private static final double LIMIT = 8; // visible with binoculars
     static final long SHOWN_FOR = 36 * 3600000L;
 
     private Comets() {}
 
-    /** Appel réseau : jamais sur le fil principal. */
+    /** Network call: never on the main thread. */
     static synchronized void fetch(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE);
         HttpURLConnection connection = null;
@@ -31,7 +31,7 @@ final class Comets {
         try {
             SimpleDateFormat day = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
             day.setTimeZone(Sky.ZONE);
-            URL url = new URL(// Position arrondie au degré : assez pour les comètes, sans dire où l'on habite.
+            URL url = new URL(// Position rounded to the degree: enough for comets, without revealing where you live.
                     "https://cobs.si/api/planner.api?lat=" + Math.round(Sky.LAT)
                     + "&long=" + Math.round(Sky.LON)
                     + "&alt=0&lim_mag=" + (int) LIMIT + "&min_alt=10&date=" + day.format(new Date()));
