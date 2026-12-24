@@ -1,3 +1,7 @@
+## Volana 2.1.1
+
+- Le signe d'événement disparaît au lever du soleil, et non plus à midi / The event sign now goes away at sunrise instead of noon.
+
 ## Volana 2.1
 
 - Sans root : la lune en notification, avec son icône dans la barre d'état / Without root: the moon as a notification, with its icon in the status bar.

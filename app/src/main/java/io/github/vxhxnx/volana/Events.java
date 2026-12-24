@@ -191,8 +191,22 @@ final class Events {
     /** Ce qu'il faut montrer en ce moment : une éclipse de soleil compte le jour même. */
     static int at(long now) {
         if (solar(day(now)) != null) return SOLAR;
+        if (over(now)) return NONE;
         int type = of(night(now));
         return type == SOLAR ? NONE : type;
+    }
+
+    /** La nuit en cours est finie dès le lever du soleil (à midi là où il ne se lève pas). */
+    private static boolean over(long now) {
+        long midnight = nightStart(night(now)) + DAY / 2;
+        if (now < midnight) return false;
+        long sunrise = Sky.riseSet(midnight, false)[0];
+        return sunrise >= 0 && now >= sunrise;
+    }
+
+    /** Première nuit qui n'est pas encore finie. */
+    static long upcoming(long now) {
+        return over(now) ? night(now) + 1 : night(now);
     }
 
     static String name(long night, int type) {

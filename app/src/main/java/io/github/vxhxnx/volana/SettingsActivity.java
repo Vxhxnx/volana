@@ -110,7 +110,7 @@ public class SettingsActivity extends Activity {
         sunCard.setVisibility(sun.isChecked() ? LinearLayout.VISIBLE : LinearLayout.GONE);
 
         text(L.t("\nProchains événements", "\nUpcoming events"), 18);
-        long tonight = Events.night(now);
+        long tonight = Events.upcoming(now);
         int listed = 0;
         String last = "";
         for (long night = tonight; night < tonight + 400 && listed < 8; night++) {
