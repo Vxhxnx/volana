@@ -13,7 +13,12 @@ import android.graphics.Shader;
 /** Apparence selon le ciel, lueurs et règle des animations. */
 final class Look {
     static final int NATURAL = 0, SIMPLE = 1, FIXED = 2;
-    static final int GOLD = 0xFFBE5F, SILVER = 0xBECDF0;
+    static final int GOLD = 0xFFBE5F, SILVER = 0xBECDF0, BLUE = 0x96B9F5;
+
+    /** Rayon des petites étoiles : très petites, petites, moyennes. */
+    static float sparkScale(int size) {
+        return size == 2 ? 2.6f : size == 1 ? 1.8f : 1f;
+    }
 
     private Look() {}
 

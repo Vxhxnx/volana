@@ -89,6 +89,8 @@ public final class Widgets {
         float my = kind == 0 ? 30 + size / 2f : height / 2f;
         if (event == Events.SUPERMOON) {
             Look.glow(canvas, paint, mx, my, size / 2f, size * 0.62f, Look.GOLD, 0.6f);
+        } else if (event == Events.MICROMOON) {
+            Look.glow(canvas, paint, mx, my, size / 2f, size * 0.6f, Look.BLUE, 0.6f);
         } else if (p.getBoolean(Config.HALO, false)) {
             Look.glow(canvas, paint, mx, my, size / 2f, size * 0.62f, Look.SILVER,
                     0.45f * (float) Moon.illumination(phase));
@@ -127,7 +129,8 @@ public final class Widgets {
     static String label(long now, int event) {
         if (event == Events.COMET) return L.t("Comète visible", "Comet visible");
         if (event == Events.SOLAR) return L.t("Éclipse de soleil", "Solar eclipse");
-        return Events.name(Events.night(now), event);
+        // Une saison compte le jour même, les autres événements la nuit.
+        return Events.name(event == Events.SEASON ? Events.day(now) : Events.night(now), event);
     }
 
     private static String hour(long time) {

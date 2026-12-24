@@ -23,6 +23,9 @@ final class Config {
     static final String HALO = "halo";
     static final String ANIM = "anim";         // animations, la nuit seulement
     static final String SPARKS = "sparks";     // petites étoiles
+    static final String SPARK_SIZE = "spark_size"; // 0, 1, 2
+    static final String AGENDA = "agenda";     // calendrier Volana dans l'agenda du téléphone
+    static final String AGENDA_TIME = "agenda_time";
     static final String RED_UNTIL = "red_until"; // aperçu de la lune rouge (heure de fin)
     static final String SUN = "sun";           // levers et couchers du soleil dans l'appli
     static final int DEFAULT_SIZE = 12;
@@ -51,6 +54,7 @@ final class Config {
                 .putExtra(HALO, p.getBoolean(HALO, false))
                 .putExtra(ANIM, p.getBoolean(ANIM, true))
                 .putExtra(SPARKS, p.getBoolean(SPARKS, true))
+                .putExtra(SPARK_SIZE, p.getInt(SPARK_SIZE, 0))
                 .putExtra(RED_UNTIL, redUntil)
                 .putExtra(LOCK_TOP, p.getBoolean(LOCK_TOP, true))
                 .putExtra(EVENTS, p.getBoolean(EVENTS, true))

@@ -18,7 +18,7 @@ final class HeroView extends View {
     private boolean red;
     private Bitmap image;
     private boolean halo, anim, sparks;
-    private int sky, event;
+    private int sky, event, sparkSize;
     private long checked, cometUntil;
     private boolean night;
     private float illumination;
@@ -36,6 +36,7 @@ final class HeroView extends View {
         halo = p.getBoolean(Config.HALO, false);
         anim = p.getBoolean(Config.ANIM, true);
         sparks = p.getBoolean(Config.SPARKS, true);
+        sparkSize = p.getInt(Config.SPARK_SIZE, 0);
         cometUntil = p.getBoolean(Config.COMETS_ON, false) ? p.getLong(Config.COMET_UNTIL, 0) : 0;
         checked = 0;
         invalidate();
@@ -83,11 +84,13 @@ final class HeroView extends View {
         if (event == Events.SUPERMOON) {
             float breath = live ? 0.2f * (float) Math.sin(t * 1.3f) : 0;
             Look.glow(canvas, paint, cx, cy, r, r * 1.38f, Look.GOLD, 0.55f + breath);
+        } else if (event == Events.MICROMOON) {
+            Look.glow(canvas, paint, cx, cy, r * 0.88f, r * 1.2f, Look.BLUE, 0.5f);
         } else if (halo) {
             Look.glow(canvas, paint, cx, cy, r, r * 1.38f, Look.SILVER, 0.6f * illumination);
         }
 
-        int size = Math.round(2 * r);
+        int size = Math.round(2 * r * (event == Events.MICROMOON ? 0.88f : 1f));
         if (image == null || image.getWidth() != size) {
             image = MoonRender.render(texture, size, red ? 0.5 : Moon.phase(System.currentTimeMillis()),
                     south, tint, style, red);
@@ -142,7 +145,7 @@ final class HeroView extends View {
             float age = ((t - d[2]) % 7f + 7f) % 7f / 2.2f;
             if (age >= 1) continue;
             paint.setColor((int) (180 * Math.sin(Math.PI * age)) << 24 | 0xEBEEF8);
-            canvas.drawCircle(cx + d[0] * r, cy + d[1] * r, Math.max(1f, r * 0.012f), paint);
+            canvas.drawCircle(cx + d[0] * r, cy + d[1] * r, Math.max(1f, r * 0.012f) * Look.sparkScale(sparkSize), paint);
         }
     }
 }

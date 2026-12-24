@@ -37,7 +37,7 @@ public class Hook implements IXposedHookLoadPackage {
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
         if (!SYSTEMUI.equals(lpparam.packageName)) return;
-        log("Volana 2.2: chargé dans System UI");
+        log("Volana 2.3: chargé dans System UI");
         try {
             XposedHelpers.findAndHookMethod(
                     "com.android.systemui.statusbar.policy.Clock", lpparam.classLoader,
@@ -242,7 +242,8 @@ public class Hook implements IXposedHookLoadPackage {
                 p.getLong(Config.RED_UNTIL, 0),
                 p.getBoolean(Config.EVENTS, true), p.getLong(Config.COMET_UNTIL, 0));
         moon.options(Look.sky(p), p.getBoolean(Config.HALO, false),
-                p.getBoolean(Config.ANIM, true), p.getBoolean(Config.SPARKS, true));
+                p.getBoolean(Config.ANIM, true), p.getBoolean(Config.SPARKS, true),
+                p.getInt(Config.SPARK_SIZE, 0));
         return moon;
     }
 
@@ -336,6 +337,7 @@ public class Hook implements IXposedHookLoadPackage {
                         .putBoolean(Config.HALO, i.getBooleanExtra(Config.HALO, false))
                         .putBoolean(Config.ANIM, i.getBooleanExtra(Config.ANIM, true))
                         .putBoolean(Config.SPARKS, i.getBooleanExtra(Config.SPARKS, true))
+                        .putInt(Config.SPARK_SIZE, i.getIntExtra(Config.SPARK_SIZE, 0))
                         .putLong(Config.RED_UNTIL, i.getLongExtra(Config.RED_UNTIL, 0))
                         .putBoolean(Config.EVENTS, i.getBooleanExtra(Config.EVENTS, true))
                         .putLong(Config.COMET_UNTIL, i.getLongExtra(Config.COMET_UNTIL, 0))

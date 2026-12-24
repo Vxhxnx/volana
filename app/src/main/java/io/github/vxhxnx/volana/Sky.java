@@ -102,7 +102,7 @@ final class Sky {
         return new double[]{l + lambda / 1e6, beta / 1e6, distance};
     }
 
-    private static double sunLongitude(long millis) {
+    static double sunLongitude(long millis) {
         double t = centuries(millis);
         double m = 357.5291092 + 35999.0502909 * t;
         return 280.46646 + 36000.76983 * t + (1.914602 - 0.004817 * t) * sin(m)

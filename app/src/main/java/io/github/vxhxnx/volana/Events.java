@@ -6,7 +6,8 @@ import java.util.Map;
 /** Événements du ciel calculés sur le téléphone. Une « nuit » va de midi à midi, heure du téléphone. */
 final class Events {
     static final int NONE = 0, METEORS = 1, ECLIPSE = 2, SUPERMOON = 3, COMET = 4,
-            SOLAR = 5, NEARMOON = 6, PLANETS = 7;
+            SOLAR = 5, NEARMOON = 6, PLANETS = 7, SEASON = 8, MICROMOON = 9, VENUS = 10,
+            MERCURY = 11;
     private static final long DAY = 86400000L, HALF = 12 * 3600000L;
     /** {mois, jour du soir, déclinaison du radiant, nom français, nom anglais}. */
     private static final Object[][] SHOWERS = {
@@ -108,14 +109,67 @@ final class Events {
                 - 570 * Math.cos(2 * m);
     }
 
-    private static boolean supermoon(long night) {
+    /** Instant de la pleine lune pendant cette nuit, ou -1. */
+    private static long fullMoon(long night) {
         long low = nightStart(night), high = low + DAY;
-        if (Moon.phase(low) >= 0.5 || Moon.phase(high) < 0.5) return false;
+        if (Moon.phase(low) >= 0.5 || Moon.phase(high) < 0.5) return -1;
         while (high - low > 600000) {
             long mid = (low + high) / 2;
             if (Moon.phase(mid) < 0.5) low = mid; else high = mid;
         }
-        return distance(high) < 361500;
+        return high;
+    }
+
+    private static boolean supermoon(long night) {
+        long full = fullMoon(night);
+        return full >= 0 && distance(full) < 361500;
+    }
+
+    /** Pleine lune au plus loin de la Terre. */
+    private static boolean micromoon(long night) {
+        long full = fullMoon(night);
+        return full >= 0 && distance(full) > 404500;
+    }
+
+    private static int quadrant(long millis) {
+        return (int) Math.floorMod((long) Math.floor(Sky.sunLongitude(millis) / 90), 4L);
+    }
+
+    /** Équinoxe ou solstice de ce jour : {instant, 0 mars, 1 juin, 2 septembre, 3 décembre}. */
+    static long[] season(long day) {
+        long noon = day * DAY + HALF, low = day * DAY - offset(noon), high = low + DAY;
+        int after = quadrant(high);
+        if (quadrant(low) == after) return null;
+        while (high - low > 60000) {
+            long mid = (low + high) / 2;
+            if (quadrant(mid) == after) high = mid; else low = mid;
+        }
+        return new long[]{high, after};
+    }
+
+    private static double elongation(int planet, long millis) {
+        return Planets.separation(Planets.ecliptic(planet, millis),
+                new double[]{Sky.sunLongitude(millis), 0});
+    }
+
+    /** Heure où regarder si la planète est au plus loin du Soleil et assez haute ici, sinon 0. */
+    private static long elongated(int planet, long night) {
+        // Le soir de cette date, ou le matin du lendemain : les deux appartiennent à cette nuit.
+        for (long day = night; day <= night + 1; day++) {
+            long noon = day * DAY + HALF - offset(day * DAY + HALF);
+            double today = elongation(planet, noon);
+            if (today < 15 || today < elongation(planet, noon - DAY)
+                    || today <= elongation(planet, noon + DAY)) continue;
+            double east = Planets.ecliptic(planet, noon)[0] - Sky.sunLongitude(noon);
+            boolean evening = ((east % 360) + 360) % 360 < 180;
+            if (evening != (day == night)) continue;
+            long step = evening ? 600000L : -600000L;
+            for (long t = noon; Math.abs(t - noon) < DAY; t += step) {
+                if (Sky.altitude(t, Sky.sunLongitude(t), 0) > -6) continue;
+                return up(t, Planets.ecliptic(planet, t), 8) ? t : 0;
+            }
+        }
+        return 0;
     }
 
     private static boolean eclipse(long night) {
@@ -183,17 +237,22 @@ final class Events {
         if (eclipse(night)) return ECLIPSE;
         if (shower(night) != null) return METEORS;
         if (supermoon(night)) return SUPERMOON;
+        if (micromoon(night)) return MICROMOON;
+        if (season(night) != null) return SEASON;
+        if (elongated(Planets.VENUS, night) > 0) return VENUS;
+        if (elongated(Planets.MERCURY, night) > 0) return MERCURY;
         if (nearMoon(night) != NOTHING) return NEARMOON;
         if (planets(night) != NOTHING) return PLANETS;
         return NONE;
     }
 
-    /** Ce qu'il faut montrer en ce moment : une éclipse de soleil compte le jour même. */
+    /** Ce qu'il faut montrer en ce moment : éclipse de soleil et saison comptent le jour même. */
     static int at(long now) {
         if (solar(day(now)) != null) return SOLAR;
-        if (over(now)) return NONE;
-        int type = of(night(now));
-        return type == SOLAR ? NONE : type;
+        int type = over(now) ? NONE : of(night(now));
+        if (type == SOLAR) type = NONE;
+        if (type == NONE || type == SEASON) return season(day(now)) != null ? SEASON : NONE;
+        return type;
     }
 
     /** La nuit en cours est finie dès le lever du soleil (à midi là où il ne se lève pas). */
@@ -217,6 +276,20 @@ final class Events {
         if (type == ECLIPSE) return L.t("Éclipse totale de lune", "Total lunar eclipse");
         if (type == METEORS) return L.t("Étoiles filantes (", "Meteor shower (") + shower(night) + ")";
         if (type == SUPERMOON) return L.t("Super lune", "Supermoon");
+        if (type == MICROMOON) return L.t("Micro-lune", "Micromoon");
+        if (type == SEASON) {
+            String[] north = {L.t("Équinoxe de printemps", "Spring equinox"),
+                    L.t("Solstice d'été", "Summer solstice"),
+                    L.t("Équinoxe d'automne", "Autumn equinox"),
+                    L.t("Solstice d'hiver", "Winter solstice")};
+            return north[((int) season(night)[1] + (Sky.south() ? 2 : 0)) % 4];
+        }
+        if (type == VENUS || type == MERCURY) {
+            int planet = type == VENUS ? Planets.VENUS : Planets.MERCURY;
+            boolean morning = day(elongated(planet, night)) != night;
+            return Planets.name(planet) + (morning ? L.t(" au mieux, le matin", " at its best, morning")
+                    : L.t(" au mieux, le soir", " at its best, evening"));
+        }
         if (type == NEARMOON) {
             return L.t("Lune près de ", "Moon near ") + Planets.name((int) nearMoon(night)[0]);
         }
@@ -233,6 +306,9 @@ final class Events {
         if (type == SOLAR) return solar(night)[0];
         if (type == NEARMOON) return nearMoon(night)[2];
         if (type == PLANETS) return planets(night)[2];
+        if (type == SEASON) return season(night)[0];
+        if (type == VENUS) return elongated(Planets.VENUS, night);
+        if (type == MERCURY) return elongated(Planets.MERCURY, night);
         return 0;
     }
 }

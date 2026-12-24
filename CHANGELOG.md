@@ -1,3 +1,10 @@
+## Volana 2.3
+
+- Notes sur chaque jour du calendrier, ajout à l'agenda, export et import / Notes on each calendar day, add to agenda, export and import.
+- Calendrier « Volana » dans l'agenda du téléphone, en option / Optional “Volana” calendar in the phone's agenda.
+- Équinoxes, solstices, micro-lune, Vénus et Mercure au mieux / Equinoxes, solstices, micromoon, Venus and Mercury at their best.
+- Taille des petites étoiles au choix / Choice of tiny star size.
+
 ## Volana 2.2
 
 - Ombre de la lune plus réaliste : grise au croissant, presque noire ensuite / More realistic shadow: grey on a crescent, almost black afterwards.

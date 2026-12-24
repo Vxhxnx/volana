@@ -27,6 +27,10 @@ public class SettingsActivity extends Activity {
     private LinearLayout page;
     private HeroView hero;
     private CalendarView calendar;
+    private LinearLayout dayPanel;
+    private Calendar chosen;
+    private Switch agendaSwitch;
+    private static final int AGENDA = 3, EXPORT = 4, IMPORT = 5;
     private LinearLayout sunCard;
     private long redUntil;
     private TextView cometText;
@@ -122,7 +126,7 @@ public class SettingsActivity extends Activity {
             last = name;
             if (type == Events.NONE || repeated) continue;
             listed++;
-            String when = type == Events.SOLAR
+            String when = type == Events.SOLAR || type == Events.SEASON
                     ? format("d MMMM yyyy", Events.bestTime(night, type))
                     : night == tonight ? L.t("Cette nuit", "Tonight")
                     : format(L.t("'Nuit du' d MMMM yyyy", "'Night of' d MMMM yyyy"),
@@ -182,16 +186,24 @@ public class SettingsActivity extends Activity {
                     .format(calendar.month().getTime()));
             Button previous = new Button(this);
             previous.setText("‹");
-            previous.setOnClickListener(v -> { calendar.move(-1); name.run(); });
+            previous.setOnClickListener(v -> { calendar.move(-1); name.run(); closeDay(); });
             Button following = new Button(this);
             following.setText("›");
-            following.setOnClickListener(v -> { calendar.move(1); name.run(); });
+            following.setOnClickListener(v -> { calendar.move(1); name.run(); closeDay(); });
             name.run();
             header.addView(previous, new LinearLayout.LayoutParams(dp(56), -2));
             header.addView(title, new LinearLayout.LayoutParams(0, -1, 1));
             header.addView(following, new LinearLayout.LayoutParams(dp(56), -2));
             page.addView(header);
             page.addView(calendar, new LinearLayout.LayoutParams(-1, -2));
+            dayPanel = new LinearLayout(this);
+            dayPanel.setOrientation(LinearLayout.VERTICAL);
+            page.addView(dayPanel);
+            calendar.onDay(day -> {
+                chosen = day;
+                showDay();
+            });
+            markNotes();
         }
 
         text(L.t("\nRéglages", "\nSettings"), 22);
@@ -209,6 +221,7 @@ public class SettingsActivity extends Activity {
         languages.setOnCheckedChangeListener((g, id) -> {
             L.en = id == 201;
             prefs.edit().putBoolean(Config.ENGLISH, L.en).putLong(Config.COMETS_TIME, 0)
+                    .putLong(Config.AGENDA_TIME, 0)
                     .remove(Config.COMETS).apply();
             send();
             recreate();
@@ -233,18 +246,45 @@ public class SettingsActivity extends Activity {
         slider(L.t("Décalage horizontal", "Horizontal offset"), -60, 60, prefs.getInt(Config.OFFSET, 0),
                 v -> save(Config.OFFSET, v));
 
-        text(L.t("\nApparence selon le ciel (barre d'état)", "\nSky appearance (status bar)"), 18);
+        text(L.t("\nApparence selon le ciel", "\nSky appearance"), 18);
         radios(new String[]{
                 L.t("Naturelle : pâle, puis orangée, puis blanche", "Natural: faint, then orange, then white"),
                 L.t("Simple : pâle sous l'horizon", "Simple: faint below the horizon"),
                 L.t("Fixe : toujours pleine", "Fixed: always full")}, Config.SKY, Look.sky(prefs));
+        text(L.t("Dans l'appli, seule la teinte orangée s'applique.",
+                "In the app, only the orange tint applies."), 13);
         look(L.t("Animations (la nuit)", "Animations (at night)"), Config.ANIM, true);
         look(L.t("Petites étoiles", "Tiny stars"), Config.SPARKS, true);
+        text(L.t("Taille des petites étoiles", "Tiny star size"), 16);
+        radios(new String[]{L.t("Très petites", "Very small"), L.t("Petites", "Small"),
+                L.t("Moyennes", "Medium")}, Config.SPARK_SIZE, 0);
         look("Halo", Config.HALO, false);
         text(L.t("Le jour, rien ne bouge. Dans la barre d'état, quelques secondes à l'allumage de l'écran.",
                 "Nothing moves by day. In the status bar, a few seconds when the screen turns on."), 13);
         sendOnChange(toggle(L.t("Lune en haut de l'écran verrouillé", "Moon at the top of the lock screen"), Config.LOCK_TOP, true),
                 Config.LOCK_TOP);
+
+        agendaSwitch = toggle(L.t("Calendrier Volana dans mon agenda",
+                "Volana calendar in my agenda"), Config.AGENDA, false);
+        agendaSwitch.setOnCheckedChangeListener((b, checked) -> {
+            if (checked && !Agenda.allowed(this)) {
+                requestPermissions(new String[]{android.Manifest.permission.READ_CALENDAR,
+                        android.Manifest.permission.WRITE_CALENDAR}, AGENDA);
+                return;
+            }
+            setAgenda(checked);
+        });
+        text(L.t("Phases et événements d'un an, dans un calendrier à part.",
+                "A year of phases and events, in a separate calendar."), 13);
+        button(page, L.t("Exporter mes notes", "Export my notes"), () -> startActivityForResult(
+                new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
+                        .addCategory(android.content.Intent.CATEGORY_OPENABLE)
+                        .setType("application/json")
+                        .putExtra(android.content.Intent.EXTRA_TITLE, "volana-notes.json"), EXPORT));
+        button(page, L.t("Importer des notes", "Import notes"), () -> startActivityForResult(
+                new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(android.content.Intent.CATEGORY_OPENABLE)
+                        .setType("*/*"), IMPORT));
 
         Button apply = new Button(this);
         apply.setText(L.t("Appliquer", "Apply"));
@@ -278,6 +318,7 @@ public class SettingsActivity extends Activity {
         Widgets.update(this);
         Notice.update(this);
         FetchJob.schedule(this);
+        if (now - prefs.getLong(Config.AGENDA_TIME, 0) > 12 * 3600000L) syncAgenda();
         if (prefs.getBoolean(Config.COMETS_ON, false)
                 && now - prefs.getLong(Config.COMETS_TIME, 0) > 12 * 3600000L) {
             fetchComets();
@@ -379,6 +420,16 @@ public class SettingsActivity extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        if (code == AGENDA) {
+            if (Agenda.allowed(this)) {
+                setAgenda(true);
+            } else {
+                agendaSwitch.setChecked(false);
+                toast(L.t("Autorisation refusée : autorisez l'agenda dans les réglages d'Android.",
+                        "Permission denied: allow calendar access in Android settings."));
+            }
+            return;
+        }
         if (code == NOTIFY) {
             if (results.length > 0
                     && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -431,6 +482,7 @@ public class SettingsActivity extends Activity {
 
     private void usePlace(double lat, double lon) {
         Place.save(prefs, lat, lon);
+        prefs.edit().putLong(Config.AGENDA_TIME, 0).apply();
         send();
         recreate();
     }
@@ -464,6 +516,239 @@ public class SettingsActivity extends Activity {
             value += L.t("\nDernière vérification impossible : ", "\nLast check failed: ") + error;
         }
         cometText.setText(value);
+    }
+
+    private void setAgenda(boolean on) {
+        prefs.edit().putBoolean(Config.AGENDA, on).apply();
+        if (on) {
+            syncAgenda();
+        } else {
+            new Thread(() -> Agenda.remove(getApplicationContext())).start();
+        }
+    }
+
+    private void syncAgenda() {
+        if (!prefs.getBoolean(Config.AGENDA, false)) return;
+        new Thread(() -> {
+            if (!Agenda.sync(getApplicationContext())) {
+                runOnUiThread(() -> toast(L.t("Agenda : mise à jour impossible.",
+                        "Calendar: update failed.")));
+            }
+        }).start();
+    }
+
+    private void button(LinearLayout into, String label, Runnable action) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setOnClickListener(v -> action.run());
+        into.addView(button);
+    }
+
+    private void markNotes() {
+        java.util.Set<String> dates = new java.util.HashSet<>();
+        for (Notes.Note n : Notes.all(this)) dates.add(n.date);
+        calendar.marked(dates);
+    }
+
+    private void closeDay() {
+        chosen = null;
+        if (dayPanel != null) dayPanel.removeAllViews();
+    }
+
+    private TextView line(LinearLayout into, String value, int size) {
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setPadding(0, dp(6), 0, dp(6));
+        into.addView(view);
+        return view;
+    }
+
+    /** Sous le calendrier : le jour touché, son événement et ses notes. */
+    private void showDay() {
+        dayPanel.removeAllViews();
+        if (chosen == null) return;
+        line(dayPanel, format(L.t("EEEE d MMMM yyyy", "EEEE d MMMM yyyy"), chosen.getTimeInMillis()), 18);
+        long night = Events.night(chosen.getTimeInMillis());
+        int type = Events.of(night);
+        if (type != Events.NONE) {
+            long best = Events.bestTime(night, type);
+            line(dayPanel, Events.name(night, type) + (best > 0 ? ", " + format("HH:mm", best) : ""), 15)
+                    .setTextColor(0xFFFFD68C);
+        }
+        String date = Notes.date(chosen);
+        for (Notes.Note n : Notes.all(this)) {
+            if (!n.date.equals(date)) continue;
+            String when = n.mode == Notes.AT_TIME
+                    ? String.format(java.util.Locale.ROOT, " · %02d:%02d", n.hour, n.minute)
+                    : n.mode == Notes.ALL_DAY ? L.t(" · toute la journée", " · all day") : "";
+            TextView row = line(dayPanel, "● " + Notes.category(n.category) + " : " + n.title
+                    + when + bullets(n.body), 16);
+            row.setOnClickListener(v -> editNote(n, false));
+        }
+        button(dayPanel, L.t("+ Ajouter une note", "+ Add a note"), () -> {
+            Notes.Note n = new Notes.Note();
+            n.id = System.currentTimeMillis();
+            n.date = date;
+            editNote(n, true);
+        });
+    }
+
+    private static String bullets(String body) {
+        StringBuilder out = new StringBuilder();
+        for (String s : body.split("\n")) {
+            if (!s.trim().isEmpty()) out.append("\n    • ").append(s.trim());
+        }
+        return out.toString();
+    }
+
+    private void editNote(Notes.Note n, boolean fresh) {
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20), dp(8), dp(20), 0);
+
+        EditText title = new EditText(this);
+        title.setHint(L.t("Titre", "Title"));
+        title.setSingleLine(true);
+        title.setText(n.title);
+        form.addView(title);
+
+        line(form, L.t("Catégorie", "Category"), 13);
+        RadioGroup categories = new RadioGroup(this);
+        for (int i = 0; i < 4; i++) {
+            RadioButton b = new RadioButton(this);
+            b.setText(Notes.category(i));
+            b.setId(300 + i);
+            categories.addView(b);
+        }
+        categories.check(300 + n.category);
+        form.addView(categories);
+
+        EditText body = new EditText(this);
+        body.setHint(L.t("Notes : une ligne = une puce", "Notes: one line = one bullet"));
+        body.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        body.setMinLines(3);
+        body.setGravity(Gravity.TOP);
+        body.setText(n.body);
+        form.addView(body);
+
+        line(form, L.t("Heure", "Time"), 13);
+        RadioGroup modes = new RadioGroup(this);
+        String[] labels = {timeLabel(n), L.t("Toute la journée", "All day"),
+                L.t("Sans heure", "No time")};
+        RadioButton[] choices = new RadioButton[3];
+        for (int i = 0; i < 3; i++) {
+            choices[i] = new RadioButton(this);
+            choices[i].setText(labels[i]);
+            choices[i].setId(400 + i);
+            modes.addView(choices[i]);
+        }
+        modes.check(400 + n.mode);
+        choices[0].setOnClickListener(v -> new android.app.TimePickerDialog(this, (picker, h, m) -> {
+            n.hour = h;
+            n.minute = m;
+            choices[0].setText(timeLabel(n));
+        }, n.hour, n.minute, true).show());
+        form.addView(modes);
+
+        Runnable read = () -> {
+            n.title = title.getText().toString().trim();
+            n.body = body.getText().toString().trim();
+            n.category = categories.getCheckedRadioButtonId() - 300;
+            n.mode = modes.getCheckedRadioButtonId() - 400;
+        };
+        Runnable save = () -> {
+            read.run();
+            if (n.title.isEmpty() && n.body.isEmpty()) return;
+            Notes.save(this, n);
+            markNotes();
+            showDay();
+        };
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(form);
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+                .setTitle(n.date)
+                .setView(scroll)
+                .setPositiveButton(L.t("Enregistrer", "Save"), (d, w) -> save.run())
+                .setNeutralButton(L.t("Vers l'agenda", "To agenda"), (d, w) -> {
+                    save.run();
+                    addToAgenda(n);
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .create();
+        if (!fresh) {
+            button(form, L.t("Supprimer la note", "Delete note"),
+                    () -> new android.app.AlertDialog.Builder(this)
+                            .setMessage(L.t("Supprimer cette note ?", "Delete this note?"))
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .setPositiveButton(android.R.string.ok, (d, w) -> {
+                                Notes.delete(this, n.id);
+                                dialog.dismiss();
+                                markNotes();
+                                showDay();
+                            }).show());
+        }
+        // Un appui à côté ne doit pas faire perdre ce qui est écrit.
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.show();
+    }
+
+    private static String timeLabel(Notes.Note n) {
+        return L.t("À une heure précise : ", "At a set time: ")
+                + String.format(java.util.Locale.ROOT, "%02d:%02d", n.hour, n.minute);
+    }
+
+    /** Ouvre l'agenda avec l'événement prérempli ; l'utilisateur valide. */
+    private void addToAgenda(Notes.Note n) {
+        boolean timed = n.mode == Notes.AT_TIME;
+        java.time.LocalDate date = java.time.LocalDate.parse(n.date);
+        long begin = timed ? date.atTime(n.hour, n.minute)
+                .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                : date.toEpochDay() * 86400000L;
+        android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_INSERT,
+                android.provider.CalendarContract.Events.CONTENT_URI)
+                .putExtra(android.provider.CalendarContract.Events.TITLE,
+                        n.title.isEmpty() ? Notes.category(n.category) : n.title)
+                .putExtra(android.provider.CalendarContract.Events.DESCRIPTION, bullets(n.body).trim())
+                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin)
+                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME,
+                        begin + (timed ? 3600000L : 86400000L))
+                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_ALL_DAY, !timed);
+        try {
+            startActivity(intent);
+        } catch (android.content.ActivityNotFoundException e) {
+            toast(L.t("Aucune appli d'agenda trouvée.", "No calendar app found."));
+        }
+    }
+
+    @Override protected void onActivityResult(int code, int result, android.content.Intent data) {
+        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        try {
+            if (code == EXPORT) {
+                try (java.io.OutputStream out = getContentResolver()
+                        .openOutputStream(data.getData(), "wt")) {
+                    out.write(Notes.export(this).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
+                toast(L.t("Notes exportées.", "Notes exported."));
+            } else if (code == IMPORT) {
+                java.io.ByteArrayOutputStream all = new java.io.ByteArrayOutputStream();
+                try (java.io.InputStream in = getContentResolver().openInputStream(data.getData())) {
+                    byte[] part = new byte[8192];
+                    for (int n; (n = in.read(part)) > 0 && all.size() < 2000000; ) all.write(part, 0, n);
+                }
+                int count = Notes.restore(this, all.toString("UTF-8"));
+                toast(count + L.t(" note(s) importée(s).", " note(s) imported."));
+                if (calendar != null) {
+                    markNotes();
+                    showDay();
+                }
+            }
+        } catch (Exception e) {
+            toast(L.t("Fichier illisible.", "Could not read or write the file."));
+        }
     }
 
     private void eventRow(int type, String value) {

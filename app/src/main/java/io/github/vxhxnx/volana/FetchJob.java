@@ -24,6 +24,7 @@ public class FetchJob extends JobService {
     @Override public boolean onStartJob(JobParameters params) {
         new Thread(() -> {
             Comets.fetch(getApplicationContext());
+            Agenda.sync(getApplicationContext());
             jobFinished(params, false);
         }).start();
         return true;

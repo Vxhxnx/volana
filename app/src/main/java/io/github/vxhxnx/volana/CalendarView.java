@@ -16,6 +16,41 @@ final class CalendarView extends View {
     private final Bitmap[] moons = new Bitmap[32];
     private boolean south;
     private int tint, style;
+    private int selected;
+    private java.util.Set<String> marked = new java.util.HashSet<>();
+    private java.util.function.Consumer<Calendar> onDay;
+
+    void onDay(java.util.function.Consumer<Calendar> listener) { onDay = listener; }
+
+    void marked(java.util.Set<String> dates) {
+        marked = dates;
+        invalidate();
+    }
+
+    void select(int day) {
+        selected = day;
+        invalidate();
+    }
+
+    @Override public boolean onTouchEvent(android.view.MotionEvent e) {
+        if (e.getAction() == android.view.MotionEvent.ACTION_UP) {
+            float cell = getWidth() / 7f, y = e.getY() - cell * 0.5f;
+            if (y >= 0) {
+                int d = (int) (y / (cell * 1.2f)) * 7 + Math.min(6, (int) (e.getX() / cell))
+                        - offset() + 1;
+                if (d >= 1 && d <= month.getActualMaximum(Calendar.DAY_OF_MONTH) && onDay != null) {
+                    select(d);
+                    Calendar day = month();
+                    day.set(Calendar.DAY_OF_MONTH, d);
+                    onDay.accept(day);
+                    performClick();
+                }
+            }
+        }
+        return true;
+    }
+
+    @Override public boolean performClick() { return super.performClick(); }
 
     CalendarView(Context context, Bitmap texture, boolean south, int tint, int style) {
         super(context);
@@ -32,6 +67,7 @@ final class CalendarView extends View {
 
     void move(int delta) {
         month.add(Calendar.MONTH, delta);
+        selected = 0;
         clear();
         requestLayout();
     }
@@ -90,6 +126,18 @@ final class CalendarView extends View {
             long night = Events.night(day.getTimeInMillis());
             EventIcons.draw(canvas, paint, Events.of(night), cx + cell * 0.14f, top, cell * 0.32f);
             paint.setStyle(Paint.Style.FILL);
+            if (marked.contains(Notes.date(day))) {
+                paint.setColor(0xFF78DCB4);
+                canvas.drawCircle(cx - cell * 0.28f, top + cell * 0.15f, cell * 0.07f, paint);
+            }
+            if (d == selected) {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(cell * 0.025f);
+                paint.setColor(0xFFB4C4FA);
+                canvas.drawRoundRect(cx - cell * 0.44f, top + cell * 0.01f, cx + cell * 0.44f,
+                        top + cell * 1.14f, cell * 0.16f, cell * 0.16f, paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
             paint.setColor(0xFFC8CDDC);
             canvas.drawText(String.valueOf(d), cx, top + cell * 1.02f, paint);
             if (current && d == now.get(Calendar.DAY_OF_MONTH)) {

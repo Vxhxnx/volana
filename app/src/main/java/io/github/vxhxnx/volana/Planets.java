@@ -2,7 +2,7 @@ package io.github.vxhxnx.volana;
 
 /** Positions approchées des planètes (éléments orbitaux moyens du JPL, 1800-2050). */
 final class Planets {
-    static final int VENUS = 0, MARS = 1, JUPITER = 2, SATURN = 3;
+    static final int VENUS = 0, MARS = 1, JUPITER = 2, SATURN = 3, MERCURY = 4;
     private static final double[][] EARTH = {
             {1.00000261, 0.00000562}, {0.01671123, -0.00004392}, {-0.00001531, -0.01294668},
             {100.46457166, 35999.37244981}, {102.93768193, 0.32327364}, {0, 0}};
@@ -15,12 +15,15 @@ final class Planets {
                     {34.39644051, 3034.74612775}, {14.72847983, 0.21252668}, {100.47390909, 0.20469106}},
             {{9.53667594, -0.00125060}, {0.05386179, -0.00050991}, {2.48599187, 0.00193609},
                     {49.95424423, 1222.49362201}, {92.59887831, -0.41897216}, {113.66242448, -0.28867794}},
+            {{0.38709927, 0.00000037}, {0.20563593, 0.00001906}, {7.00497902, -0.00594749},
+                    {252.25032350, 149472.67411175}, {77.45779628, 0.16047689}, {48.33076593, -0.12534081}},
     };
 
     private Planets() {}
 
     static String name(int planet) {
         if (planet == VENUS) return L.t("Vénus", "Venus");
+        if (planet == MERCURY) return L.t("Mercure", "Mercury");
         if (planet == MARS) return "Mars";
         if (planet == JUPITER) return "Jupiter";
         return L.t("Saturne", "Saturn");

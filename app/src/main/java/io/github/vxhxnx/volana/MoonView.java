@@ -23,6 +23,7 @@ final class MoonView extends View {
     private final boolean south;
     private int sky;
     private boolean halo, anim, sparks;
+    private int sparkSize;
     private long burstStart;
     private final Paint picture = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final int tint, style;
@@ -57,7 +58,8 @@ final class MoonView extends View {
         ring.setStyle(Paint.Style.STROKE);
     }
 
-    void options(int sky, boolean halo, boolean anim, boolean sparks) {
+    void options(int sky, boolean halo, boolean anim, boolean sparks, int sparkSize) {
+        this.sparkSize = sparkSize;
         this.sky = sky;
         this.halo = halo;
         this.anim = anim;
@@ -151,7 +153,8 @@ final class MoonView extends View {
         // L'écran verrouillé propose toute la hauteur de la barre : seule la taille voulue compte.
         ViewGroup.LayoutParams lp = getLayoutParams();
         int height = lp != null && lp.height > 0 ? lp.height : MeasureSpec.getSize(heightSpec);
-        boolean beside = event != Events.NONE && event != Events.SUPERMOON;
+        boolean beside = event != Events.NONE && event != Events.SUPERMOON
+                && event != Events.MICROMOON;
         int content = beside ? Math.round(height * 1.9f) : height;
         setMeasuredDimension(content + 2 * margin(height), height);
     }
@@ -169,16 +172,17 @@ final class MoonView extends View {
         canvas.translate(pad, 0);
         boolean supermoon = event == Events.SUPERMOON;
         // La lueur a besoin d'un peu de place : la lune rétrécit. Le halo : écran verrouillé seulement.
-        if (supermoon || (halo && clock == null)) {
-            int inset = Math.round(full * 0.09f);
+        boolean micro = event == Events.MICROMOON;
+        if (supermoon || micro || (halo && clock == null)) {
+            int inset = Math.round(full * (micro ? 0.15f : 0.09f));
             diameter = full - 2 * inset;
-            float strength = supermoon ? 0.65f : 0.6f * (float) Moon.illumination(Moon.phase(now));
+            float strength = supermoon ? 0.65f : micro ? 0.5f : 0.6f * (float) Moon.illumination(Moon.phase(now));
             if (supermoon && t >= 0 && t < 3) {
                 double k = Math.sin(Math.PI * t / 3);
                 strength += (float) (0.35 * k * k);
             }
             Look.glow(canvas, ring, full / 2f, full / 2f, diameter / 2f, full / 2f,
-                    supermoon ? Look.GOLD : Look.SILVER, strength);
+                    supermoon ? Look.GOLD : micro ? Look.BLUE : Look.SILVER, strength);
             ring.setStyle(Paint.Style.STROKE);
             canvas.translate(inset, inset);
             drawMoon(canvas, now, diameter);
@@ -186,7 +190,7 @@ final class MoonView extends View {
         } else {
             drawMoon(canvas, now, diameter);
         }
-        if (event != Events.NONE && !supermoon) {
+        if (event != Events.NONE && !supermoon && !micro) {
             float side = full * 0.8f;
             EventIcons.draw(canvas, icon, event, getWidth() - 2 * pad - side, (full - side) / 2f, side);
         }
@@ -208,7 +212,7 @@ final class MoonView extends View {
                 float age = (t - d[2]) / 1.6f;
                 if (age <= 0 || age >= 1) continue;
                 fill.setAlpha((int) (200 * Math.sin(Math.PI * age)));
-                canvas.drawCircle(d[0], d[1], Math.max(0.8f, h * 0.028f), fill);
+                canvas.drawCircle(d[0], d[1], Math.max(0.8f, h * 0.028f) * Look.sparkScale(sparkSize), fill);
             }
         }
         if (event == Events.METEORS && t > 0.5f && t < 1.7f) {

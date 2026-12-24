@@ -42,6 +42,21 @@ final class EventIcons {
         } else if (type == Events.SUPERMOON) {
             Look.glow(canvas, p, cx, cy, s * 0.28f, s * 0.5f, Look.GOLD, 0.85f);
             circle(canvas, p, 0xFFFFF0D2, cx, cy, s * 0.30f);
+        } else if (type == Events.MICROMOON) {
+            Look.glow(canvas, p, cx, cy, s * 0.18f, s * 0.4f, Look.BLUE, 0.85f);
+            circle(canvas, p, 0xFFE4ECFF, cx, cy, s * 0.20f);
+        } else if (type == Events.SEASON) {
+            circle(canvas, p, GOLD, cx, cy, s * 0.2f);
+            for (int k = 0; k < 8; k++) {
+                float dx = (float) Math.cos(k * Math.PI / 4), dy = (float) Math.sin(k * Math.PI / 4);
+                line(canvas, p, GOLD, s * 0.07f, cx + dx * s * 0.31f, cy + dy * s * 0.31f,
+                        cx + dx * s * 0.44f, cy + dy * s * 0.44f);
+            }
+        } else if (type == Events.VENUS || type == Events.MERCURY) {
+            int tone = type == Events.VENUS ? 0xFFFFF5D7 : 0xFFD2C8BE;
+            line(canvas, p, tone, s * 0.05f, cx, y + s * 0.08f, cx, y + s * 0.92f);
+            line(canvas, p, tone, s * 0.05f, x + s * 0.08f, cy, x + s * 0.92f, cy);
+            circle(canvas, p, tone, cx, cy, s * 0.19f);
         } else if (type == Events.SOLAR) {
             circle(canvas, p, GOLD, cx, cy, s * 0.42f);
             circle(canvas, p, 0xFF46464F, cx, cy, s * 0.31f);
