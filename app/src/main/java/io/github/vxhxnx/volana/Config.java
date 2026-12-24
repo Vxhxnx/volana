@@ -19,6 +19,10 @@ final class Config {
     static final String TINT = "tint";         // 0 = argent, 1 = ivoire, 2 = dorée
     static final String LOCK_TOP = "lock_top";     // écran verrouillé, en haut
     static final String PALE = "pale";         // pâlit sous l'horizon
+    static final String SKY = "sky";           // 0 = naturelle, 1 = simple, 2 = fixe
+    static final String HALO = "halo";
+    static final String ANIM = "anim";         // animations, la nuit seulement
+    static final String SPARKS = "sparks";     // petites étoiles
     static final String RED_UNTIL = "red_until"; // aperçu de la lune rouge (heure de fin)
     static final String SUN = "sun";           // levers et couchers du soleil dans l'appli
     static final int DEFAULT_SIZE = 12;
@@ -43,7 +47,10 @@ final class Config {
                 .putExtra(OFFSET, p.getInt(OFFSET, 0))
                 .putExtra(STYLE, p.getInt(STYLE, 0))
                 .putExtra(TINT, p.getInt(TINT, DEFAULT_TINT))
-                .putExtra(PALE, p.getBoolean(PALE, true))
+                .putExtra(SKY, Look.sky(p))
+                .putExtra(HALO, p.getBoolean(HALO, false))
+                .putExtra(ANIM, p.getBoolean(ANIM, true))
+                .putExtra(SPARKS, p.getBoolean(SPARKS, true))
                 .putExtra(RED_UNTIL, redUntil)
                 .putExtra(LOCK_TOP, p.getBoolean(LOCK_TOP, true))
                 .putExtra(EVENTS, p.getBoolean(EVENTS, true))

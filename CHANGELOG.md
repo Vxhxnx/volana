@@ -1,3 +1,11 @@
+## Volana 2.2
+
+- Ombre de la lune plus réaliste : grise au croissant, presque noire ensuite / More realistic shadow: grey on a crescent, almost black afterwards.
+- Apparence selon le ciel : naturelle (orangée au lever et au coucher), simple ou fixe / Sky appearance: natural (orange when rising and setting), simple or fixed.
+- Super lune : une lueur dorée remplace le cercle / Supermoon: a golden glow replaces the ring.
+- Animations la nuit seulement, avec interrupteurs : petites étoiles ; dans l'appli, nuages décoratifs et étoiles filantes les nuits de pluie d'étoiles / Night-only animations, with switches: tiny stars; in the app, decorative clouds and shooting stars on meteor shower nights.
+- Halo en option / Optional halo.
+
 ## Volana 2.1.1
 
 - Le signe d'événement disparaît au lever du soleil, et non plus à midi / The event sign now goes away at sunrise instead of noon.

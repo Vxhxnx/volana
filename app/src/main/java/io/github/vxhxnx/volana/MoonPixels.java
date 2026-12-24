@@ -23,6 +23,9 @@ final class MoonPixels {
         float sx = (float) Math.sin(2 * Math.PI * phase) * (south ? -1 : 1);
         float sz = (float) -Math.cos(2 * Math.PI * phase);
         boolean soft = style == CURRENT;
+        // Partie dans l'ombre : grise au croissant (lumière de la Terre), presque noire ensuite.
+        float part = (float) (1 - Math.cos(2 * Math.PI * phase)) / 2;
+        float earth = 7 + 75 * (1 - part) * (1 - part) * (0.45f + 0.55f * Math.min(1, part / 0.14f));
         for (int j = 0; j < d; j++) {
             float y = (j + 0.5f) / d * 2 - 1;
             for (int i = 0; i < d; i++) {
@@ -53,7 +56,8 @@ final class MoonPixels {
                 float t = Math.max(0f, Math.min(1f, (x * sx + z * sz + edge) / (soft ? 0.22f : 0.16f)));
                 float lit = t * t * (3 - 2 * t);
                 float limb = soft ? 0.86f + 0.14f * z : 1f;
-                float nr = soft ? shade * 52 : 38, ng = soft ? shade * 62 : 44, nb = soft ? shade * 88 : 62;
+                float night = soft ? shade * earth : 0.6f * earth;
+                float nr = night, ng = night * 1.03f, nb = night * 1.12f;
                 if (red) {
                     nr = 90;
                     ng = 34;

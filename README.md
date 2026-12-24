@@ -9,6 +9,7 @@
 Shows the **real moon phase in your status bar**, **with or without root**.
 
 - Status bar and lock screen moon, 5 positions, 4 styles, 3 tints
+- Sky appearance, optional halo, night-only animations
 - Works in both hemispheres: GPS or typed location
 - Moonrise, moonset, calendar, three home screen widgets
 - Sky event signs: supermoon, lunar and solar eclipses, meteor showers, Moon near Venus or Jupiter, close planets, comets (optional)
@@ -30,6 +31,7 @@ Shows the **real moon phase in your status bar**, **with or without root**.
 Affiche la **vraie phase de la lune dans la barre d'état**, **avec ou sans root**.
 
 - Lune dans la barre d'état et sur l'écran verrouillé, 5 positions, 4 styles, 3 teintes
+- Apparence selon le ciel, halo en option, animations la nuit seulement
 - Les deux hémisphères : position GPS ou saisie à la main
 - Lever, coucher, calendrier, trois widgets
 - Signes des événements : super lune, éclipses de lune et de soleil, étoiles filantes, Lune près de Vénus ou Jupiter, planètes proches, comètes (en option)

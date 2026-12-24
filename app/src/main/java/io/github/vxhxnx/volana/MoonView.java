@@ -14,13 +14,17 @@ import android.widget.TextView;
 
 /** Petite lune de la barre d'état et de l'écran verrouillé. */
 final class MoonView extends View {
-    private static final float BELOW_HORIZON = 0.5f;
+    private static final float BURST = 5f; // secondes d'animation
 
     private final TextView clock; // null hors de la barre d'état
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Bitmap texture;
-    private final boolean south, pale;
+    private final boolean south;
+    private int sky;
+    private boolean halo, anim, sparks;
+    private long burstStart;
+    private final Paint picture = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final int tint, style;
     private final long redUntil, cometUntil;
     private final boolean events;
@@ -40,18 +44,39 @@ final class MoonView extends View {
     }
 
     MoonView(Context context, TextView clock, boolean south, Bitmap texture, int tint, int style,
-             boolean pale, long redUntil, boolean events, long cometUntil) {
+             long redUntil, boolean events, long cometUntil) {
         super(context);
         this.clock = clock;
         this.south = south;
         this.texture = texture;
         this.tint = tint;
         this.style = style;
-        this.pale = pale;
         this.redUntil = redUntil;
         this.events = events;
         this.cometUntil = cometUntil;
         ring.setStyle(Paint.Style.STROKE);
+    }
+
+    void options(int sky, boolean halo, boolean anim, boolean sparks) {
+        this.sky = sky;
+        this.halo = halo;
+        this.anim = anim;
+        this.sparks = sparks;
+    }
+
+    /** Quelques secondes d'animation, la nuit seulement, puis plus rien ne bouge. */
+    private void burst() {
+        if (!anim || !Look.night(System.currentTimeMillis())) return;
+        burstStart = android.os.SystemClock.uptimeMillis();
+        invalidate();
+    }
+
+    @Override public void onScreenStateChanged(int state) {
+        super.onScreenStateChanged(state);
+        if (state == SCREEN_STATE_ON) {
+            post(refresh);
+            burst();
+        }
     }
 
     /** Position « au centre » : jamais sur l'écran verrouillé. */
@@ -64,7 +89,9 @@ final class MoonView extends View {
         @Override public void run() {
             removeCallbacks(this);
             long now = System.currentTimeMillis();
-            setAlpha(pale && Sky.moonHeight(now) < 0 ? BELOW_HORIZON : 1f);
+            double height = Sky.moonHeight(now);
+            setAlpha(Look.alpha(sky, height));
+            picture.setColorFilter(Look.lowTint(sky, height));
             int found = events ? Events.at(now) : Events.NONE;
             if (found == Events.NONE && events && cometUntil > now) found = Events.COMET;
             if (found != event) {
@@ -88,7 +115,10 @@ final class MoonView extends View {
             boolean hide = (hideOnKeyguard || LockMoon.active())
                     && getContext().getSystemService(KeyguardManager.class).isKeyguardLocked();
             int wanted = hide ? INVISIBLE : VISIBLE;
-            if (getVisibility() != wanted) setVisibility(wanted);
+            if (getVisibility() != wanted) {
+                setVisibility(wanted);
+                if (wanted == VISIBLE) burst();
+            }
         }
         return true;
     }
@@ -97,6 +127,7 @@ final class MoonView extends View {
         super.onAttachedToWindow();
         getViewTreeObserver().addOnPreDrawListener(watch);
         refresh.run();
+        burst();
     }
 
     @Override protected void onDetachedFromWindow() {
@@ -110,31 +141,84 @@ final class MoonView extends View {
         if (visible && isAttachedToWindow()) post(refresh);
     }
 
-    /** Plus large les nuits d'événement (sauf super lune : un cercle), pour le dessin à droite. */
+    /** Marge de chaque côté pour les petites étoiles (barre d'état seulement). */
+    private int margin(int height) {
+        return clock != null && anim && sparks ? Math.round(height * 0.22f) : 0;
+    }
+
+    /** Plus large les nuits d'événement (sauf super lune : une lueur), pour le dessin à droite. */
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         // L'écran verrouillé propose toute la hauteur de la barre : seule la taille voulue compte.
         ViewGroup.LayoutParams lp = getLayoutParams();
         int height = lp != null && lp.height > 0 ? lp.height : MeasureSpec.getSize(heightSpec);
         boolean beside = event != Events.NONE && event != Events.SUPERMOON;
-        setMeasuredDimension(beside ? Math.round(height * 1.9f) : height, height);
+        int content = beside ? Math.round(height * 1.9f) : height;
+        setMeasuredDimension(content + 2 * margin(height), height);
     }
 
     @Override protected void onDraw(Canvas canvas) {
         color = clock == null ? 0xFFFFFFFF : clock.getCurrentTextColor();
         long now = System.currentTimeMillis();
-        int full = getHeight(), diameter = full;
-        if (event == Events.SUPERMOON) {
-            float stroke = Math.max(1f, full * 0.045f);
-            ring.setColor(0xFFFFD68C);
-            ring.setStrokeWidth(stroke);
-            canvas.drawCircle(full / 2f, full / 2f, (full - stroke) / 2f, ring);
-            diameter = full - 2 * Math.round(stroke + full * 0.055f);
-            canvas.translate((full - diameter) / 2, (full - diameter) / 2);
-        } else if (event != Events.NONE) {
-            float side = full * 0.8f;
-            EventIcons.draw(canvas, icon, event, getWidth() - side, (full - side) / 2f, side);
+        float t = burstStart == 0 ? -1 : (android.os.SystemClock.uptimeMillis() - burstStart) / 1000f;
+        if (t >= BURST) {
+            burstStart = 0;
+            t = -1;
         }
-        drawMoon(canvas, now, diameter);
+        int full = getHeight(), pad = margin(full), diameter = full;
+        canvas.save();
+        canvas.translate(pad, 0);
+        boolean supermoon = event == Events.SUPERMOON;
+        // La lueur a besoin d'un peu de place : la lune rétrécit. Le halo : écran verrouillé seulement.
+        if (supermoon || (halo && clock == null)) {
+            int inset = Math.round(full * 0.09f);
+            diameter = full - 2 * inset;
+            float strength = supermoon ? 0.65f : 0.6f * (float) Moon.illumination(Moon.phase(now));
+            if (supermoon && t >= 0 && t < 3) {
+                double k = Math.sin(Math.PI * t / 3);
+                strength += (float) (0.35 * k * k);
+            }
+            Look.glow(canvas, ring, full / 2f, full / 2f, diameter / 2f, full / 2f,
+                    supermoon ? Look.GOLD : Look.SILVER, strength);
+            ring.setStyle(Paint.Style.STROKE);
+            canvas.translate(inset, inset);
+            drawMoon(canvas, now, diameter);
+            canvas.translate(-inset, -inset);
+        } else {
+            drawMoon(canvas, now, diameter);
+        }
+        if (event != Events.NONE && !supermoon) {
+            float side = full * 0.8f;
+            EventIcons.draw(canvas, icon, event, getWidth() - 2 * pad - side, (full - side) / 2f, side);
+        }
+        canvas.restore();
+        if (t >= 0) {
+            drawBurst(canvas, t);
+            postInvalidateDelayed(50);
+        }
+    }
+
+    /** Petites étoiles qui viennent et s'effacent ; étoile filante les nuits de pluie d'étoiles. */
+    private void drawBurst(Canvas canvas, float t) {
+        float w = getWidth(), h = getHeight(), edge = Math.max(margin(getHeight()), h * 0.12f);
+        if (sparks) {
+            float[][] dots = {{edge * 0.45f, h * 0.18f, 0.2f}, {w - edge * 0.4f, h * 0.12f, 1.2f},
+                    {w - edge * 0.6f, h * 0.84f, 2.2f}, {edge * 0.35f, h * 0.78f, 3.2f}};
+            fill.setColor(color);
+            for (float[] d : dots) {
+                float age = (t - d[2]) / 1.6f;
+                if (age <= 0 || age >= 1) continue;
+                fill.setAlpha((int) (200 * Math.sin(Math.PI * age)));
+                canvas.drawCircle(d[0], d[1], Math.max(0.8f, h * 0.028f), fill);
+            }
+        }
+        if (event == Events.METEORS && t > 0.5f && t < 1.7f) {
+            float q = (t - 0.5f) / 1.2f;
+            float x = w - h * 0.5f * q, y = h * 0.05f + h * 0.35f * q;
+            fill.setColor(0xFFFFE9A8);
+            fill.setStrokeWidth(Math.max(1f, h * 0.05f));
+            fill.setAlpha((int) (255 * Math.sin(Math.PI * q)));
+            canvas.drawLine(x, y, x + h * 0.35f, y - h * 0.22f, fill);
+        }
     }
 
     private void drawMoon(Canvas canvas, long now, int size) {
@@ -149,7 +233,7 @@ final class MoonView extends View {
                 imagePhase = p;
                 imageRed = red;
             }
-            canvas.drawBitmap(image, (size - wanted) / 2, (size - wanted) / 2, null);
+            canvas.drawBitmap(image, (size - wanted) / 2, (size - wanted) / 2, picture);
             return;
         }
         float stroke = Math.max(1f, size / 14f);

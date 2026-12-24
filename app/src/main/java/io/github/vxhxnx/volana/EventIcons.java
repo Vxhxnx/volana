@@ -40,11 +40,8 @@ final class EventIcons {
         } else if (type == Events.ECLIPSE) {
             circle(canvas, p, 0xFFD0553A, cx, cy, s * 0.36f);
         } else if (type == Events.SUPERMOON) {
-            circle(canvas, p, 0xFFF0F5FF, cx, cy, s * 0.30f);
-            p.setStyle(Paint.Style.STROKE);
-            p.setColor(GOLD);
-            p.setStrokeWidth(s * 0.06f);
-            canvas.drawCircle(cx, cy, s * 0.44f, p);
+            Look.glow(canvas, p, cx, cy, s * 0.28f, s * 0.5f, Look.GOLD, 0.85f);
+            circle(canvas, p, 0xFFFFF0D2, cx, cy, s * 0.30f);
         } else if (type == Events.SOLAR) {
             circle(canvas, p, GOLD, cx, cy, s * 0.42f);
             circle(canvas, p, 0xFF46464F, cx, cy, s * 0.31f);

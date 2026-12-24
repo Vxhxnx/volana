@@ -7,8 +7,8 @@ android {
         applicationId 'io.github.vxhxnx.volana'
         minSdk 30
         targetSdk 36
-        versionCode 24
-        versionName '2.1.1'
+        versionCode 25
+        versionName '2.2'
     }
     // La clé de signature reste hors du dépôt : sans elle, l'APK de publication n'est pas signé.
     signingConfigs {

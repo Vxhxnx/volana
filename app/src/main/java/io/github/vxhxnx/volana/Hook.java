@@ -37,7 +37,7 @@ public class Hook implements IXposedHookLoadPackage {
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
         if (!SYSTEMUI.equals(lpparam.packageName)) return;
-        log("Volana 2.1: chargé dans System UI");
+        log("Volana 2.2: chargé dans System UI");
         try {
             XposedHelpers.findAndHookMethod(
                     "com.android.systemui.statusbar.policy.Clock", lpparam.classLoader,
@@ -236,11 +236,14 @@ public class Hook implements IXposedHookLoadPackage {
     private MoonView moon(Context context, TextView clock, SharedPreferences p) {
         Place.load(p);
         int style = p.getInt(Config.STYLE, 0);
-        return new MoonView(context, clock, Sky.south(),
+        MoonView moon = new MoonView(context, clock, Sky.south(),
                 style > 0 ? texture(context) : null,
                 p.getInt(Config.TINT, Config.DEFAULT_TINT), style,
-                p.getBoolean(Config.PALE, true), p.getLong(Config.RED_UNTIL, 0),
+                p.getLong(Config.RED_UNTIL, 0),
                 p.getBoolean(Config.EVENTS, true), p.getLong(Config.COMET_UNTIL, 0));
+        moon.options(Look.sky(p), p.getBoolean(Config.HALO, false),
+                p.getBoolean(Config.ANIM, true), p.getBoolean(Config.SPARKS, true));
+        return moon;
     }
 
     /**
@@ -329,7 +332,10 @@ public class Hook implements IXposedHookLoadPackage {
                         .putInt(Config.STYLE, i.getIntExtra(Config.STYLE, 0))
                         .putInt(Config.TINT, i.getIntExtra(Config.TINT, Config.DEFAULT_TINT))
                         .putBoolean(Config.LOCK_TOP, i.getBooleanExtra(Config.LOCK_TOP, true))
-                        .putBoolean(Config.PALE, i.getBooleanExtra(Config.PALE, true))
+                        .putInt(Config.SKY, i.getIntExtra(Config.SKY, Look.NATURAL))
+                        .putBoolean(Config.HALO, i.getBooleanExtra(Config.HALO, false))
+                        .putBoolean(Config.ANIM, i.getBooleanExtra(Config.ANIM, true))
+                        .putBoolean(Config.SPARKS, i.getBooleanExtra(Config.SPARKS, true))
                         .putLong(Config.RED_UNTIL, i.getLongExtra(Config.RED_UNTIL, 0))
                         .putBoolean(Config.EVENTS, i.getBooleanExtra(Config.EVENTS, true))
                         .putLong(Config.COMET_UNTIL, i.getLongExtra(Config.COMET_UNTIL, 0))

@@ -85,6 +85,16 @@ public final class Widgets {
         if (event == Events.NONE && p.getBoolean(Config.COMETS_ON, false)
                 && p.getLong(Config.COMET_UNTIL, 0) > now) event = Events.COMET;
 
+        float mx = kind == 0 ? width / 2f : (kind == 1 ? 40 : 36) + size / 2f;
+        float my = kind == 0 ? 30 + size / 2f : height / 2f;
+        if (event == Events.SUPERMOON) {
+            Look.glow(canvas, paint, mx, my, size / 2f, size * 0.62f, Look.GOLD, 0.6f);
+        } else if (p.getBoolean(Config.HALO, false)) {
+            Look.glow(canvas, paint, mx, my, size / 2f, size * 0.62f, Look.SILVER,
+                    0.45f * (float) Moon.illumination(phase));
+        }
+        paint.setColor(0xFFFFFFFF);
+
         if (kind == 0) {
             canvas.drawBitmap(moon, (width - size) / 2f, 30, paint);
             paint.setTextAlign(Paint.Align.CENTER);

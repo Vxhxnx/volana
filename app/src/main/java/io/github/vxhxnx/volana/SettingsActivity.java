@@ -59,6 +59,7 @@ public class SettingsActivity extends Activity {
         }
         if (texture != null) {
             hero = new HeroView(this, texture, Sky.south(), tint(), appStyle());
+            hero.options(prefs);
             page.addView(hero, new LinearLayout.LayoutParams(-1, dp(260)));
         }
         centered(format("EEEE d MMMM", now), 15, 0xFF969EB4);
@@ -232,7 +233,16 @@ public class SettingsActivity extends Activity {
         slider(L.t("Décalage horizontal", "Horizontal offset"), -60, 60, prefs.getInt(Config.OFFSET, 0),
                 v -> save(Config.OFFSET, v));
 
-        sendOnChange(toggle(L.t("Pâlir sous l'horizon", "Fade below the horizon"), Config.PALE, true), Config.PALE);
+        text(L.t("\nApparence selon le ciel (barre d'état)", "\nSky appearance (status bar)"), 18);
+        radios(new String[]{
+                L.t("Naturelle : pâle, puis orangée, puis blanche", "Natural: faint, then orange, then white"),
+                L.t("Simple : pâle sous l'horizon", "Simple: faint below the horizon"),
+                L.t("Fixe : toujours pleine", "Fixed: always full")}, Config.SKY, Look.sky(prefs));
+        look(L.t("Animations (la nuit)", "Animations (at night)"), Config.ANIM, true);
+        look(L.t("Petites étoiles", "Tiny stars"), Config.SPARKS, true);
+        look("Halo", Config.HALO, false);
+        text(L.t("Le jour, rien ne bouge. Dans la barre d'état, quelques secondes à l'allumage de l'écran.",
+                "Nothing moves by day. In the status bar, a few seconds when the screen turns on."), 13);
         sendOnChange(toggle(L.t("Lune en haut de l'écran verrouillé", "Moon at the top of the lock screen"), Config.LOCK_TOP, true),
                 Config.LOCK_TOP);
 
@@ -531,6 +541,7 @@ public class SettingsActivity extends Activity {
         group.check(100 + prefs.getInt(key, fallback));
         group.setOnCheckedChangeListener((g, id) -> {
             save(key, id - 100);
+            if (hero != null) hero.options(prefs);
             redraw();
         });
         page.addView(group);
@@ -544,6 +555,14 @@ public class SettingsActivity extends Activity {
         button.setChecked(prefs.getBoolean(key, fallback));
         page.addView(button);
         return button;
+    }
+
+    private void look(String label, String key, boolean fallback) {
+        toggle(label, key, fallback).setOnCheckedChangeListener((b, checked) -> {
+            prefs.edit().putBoolean(key, checked).apply();
+            send();
+            if (hero != null) hero.options(prefs);
+        });
     }
 
     private void sendOnChange(Switch button, String key) {
