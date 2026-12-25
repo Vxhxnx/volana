@@ -77,6 +77,9 @@ public class SettingsActivity extends ScreenActivity {
                 13, 0xFFFFE0A8);
         page = home;
 
+        button(page, L.t("Météo et prévisions", "Weather and forecast"),
+                () -> startActivity(new android.content.Intent(this, WeatherActivity.class)));
+
         // Rise and set times.
         riseSetCard(L.t("Lune", "Moon"), Sky.riseSet(midnight.getTimeInMillis(), true));
         Switch sun = toggle(L.t("Afficher le soleil", "Show the sun"), Config.SUN, false);
@@ -596,8 +599,11 @@ public class SettingsActivity extends ScreenActivity {
                 + "coucher.", "Kept on the phone. Used for rise and set times."));
         topic(L.t("Comètes, si activées", "Comets, if on"), L.t("Position arrondie au degré, "
                 + "envoyée à cobs.si.", "Location rounded to the degree, sent to cobs.si."));
-        topic(L.t("Météo, si activée", "Weather, if on"), L.t("Position arrondie à environ 10 km, "
-                + "envoyée à Open-Meteo.", "Location rounded to about 10 km, sent to Open-Meteo."));
+        topic(L.t("Météo et prévisions, si utilisées", "Weather and forecast, if used"),
+                L.t("Position arrondie à environ 10 km, envoyée à Open-Meteo (météo et qualité de "
+                + "l'air). La dernière prévision est gardée sur le téléphone.",
+                "Location rounded to about 10 km, sent to Open-Meteo (weather and air quality). "
+                + "The last forecast is kept on the phone."));
         topic(L.t("Agenda, si activé", "Calendar, if on"), L.t("Calendrier local sur le téléphone. "
                 + "Les autres applications d'agenda peuvent le voir.",
                 "A local calendar on the phone. Other calendar apps can see it."));
