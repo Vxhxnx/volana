@@ -14,6 +14,7 @@ import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.util.Calendar;
 
@@ -22,7 +23,6 @@ public class SettingsActivity extends ScreenActivity {
             HELP = 15, ABSENT = 16, ABOUT = 17;
     private static final int NOTIFY = 2, AGENDA = 3, EXPORT = 4, IMPORT = 5;
 
-    private SharedPreferences prefs;
     private HeroView hero;
     private NotesPanel notes;
     private Switch agendaSwitch;

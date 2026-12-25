@@ -1,6 +1,7 @@
 package io.github.vxhxnx.volana;
 
 import android.app.Activity;
+import android.content.SharedPreferences;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -22,6 +23,7 @@ abstract class ScreenActivity extends Activity {
     static final int HOME = 0, SKY = 1, SETTINGS = 2, BAR = 10;
     static final int ACCENT = 0xFFB9C6EE, MUTED = 0xFFA9ACB8, BLOCK = 0xFF23252F;
 
+    SharedPreferences prefs;
     /** Where the next control goes. */
     LinearLayout page;
     android.widget.FrameLayout frame;
