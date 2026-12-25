@@ -1,3 +1,9 @@
+## Volana 2.4.2
+
+- Choice of weather icons: Volana or Breezy (from Breezy Weather, LGPL-3.0; animations adapted).
+- Optional continuous animation on the status bar and lock screen, while the screen is on.
+- "Now" in the forecasts shows the current weather, like the status bar.
+
 ## Volana 2.4.1
 
 - With the module: the weather window can also open from the lock screen (off by default).

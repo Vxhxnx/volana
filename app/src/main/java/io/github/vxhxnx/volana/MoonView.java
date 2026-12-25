@@ -245,7 +245,12 @@ final class MoonView extends View {
 
     /** Sun, stars, horizon or weather, when the moon is not in the sky. */
     private void drawSky(Canvas canvas, long now) {
-        float t = elapsed(motionStart, BURST);
+        boolean loop = state.motion == 3 && animations() && isShown() && getDisplay() != null
+                && getDisplay().getState() == android.view.Display.STATE_ON
+                && (shown == SkyState.SUN || shown == SkyState.STARS || shown == SkyState.WEATHER);
+        // Every drawing repeats exactly after 5 seconds.
+        float t = loop ? (android.os.SystemClock.uptimeMillis() % 5000) / 1000f
+                : elapsed(motionStart, BURST);
         int height = getHeight();
         ViewGroup.LayoutParams lp = getLayoutParams();
         int wanted = lp != null && lp.height > 0 ? lp.height : height;
@@ -256,7 +261,7 @@ final class MoonView extends View {
         else if (shown == SkyState.STARS) SkyArt.stars(canvas, side, color, t);
         else if (shown == SkyState.WEATHER) {
             SkyArt.weather(canvas, side, state.code, Sky.sunHeight(now) < 0, color, t,
-                    state.sunStyle);
+                    state.sunStyle, state.icons);
             if (state.temperature) {
                 Paint text = temperature(wanted);
                 // Top right: the digits touch the top of what the bar really shows (a
@@ -274,7 +279,8 @@ final class MoonView extends View {
             float mark = side * 0.75f;
             EventIcons.draw(canvas, icon, event, getWidth() - mark, (side - mark) / 2f, mark);
         }
-        if (t >= 0) postInvalidateDelayed(50);
+        if (loop) postInvalidateDelayed(66);
+        else if (t >= 0) postInvalidateDelayed(50);
     }
 
     @Override protected void onDraw(Canvas canvas) {

@@ -18,12 +18,15 @@ final class ForecastChart extends View {
     private double[] high = {}, low;
     private String suffix = "", markLabel;
     private int mark = -1;
-    private final int sunStyle;
+    private final int sunStyle, icons;
 
     ForecastChart(Context context) {
         super(context);
         sunStyle = context.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE)
                 .getInt(Config.SUN_STYLE, 0);
+        icons = context.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE)
+                .getInt(Config.ICONS, 0);
+        BreezyArt.init(context);
         unit = getResources().getDisplayMetrics().density;
         textUnit = getResources().getDisplayMetrics().scaledDensity;
     }
@@ -93,7 +96,7 @@ final class ForecastChart extends View {
                 canvas.save();
                 canvas.translate(x - 14 * unit, 22 * unit);
                 SkyArt.weather(canvas, 28 * unit, codes[i], nights != null && nights[i],
-                        0xFFFFFFFF, -1, sunStyle);
+                        0xFFFFFFFF, -1, sunStyle, icons);
                 canvas.restore();
             }
             if (bottom != null) write(canvas, bottom[i], x, 176, 11, RAIN);

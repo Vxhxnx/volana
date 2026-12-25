@@ -41,7 +41,7 @@ public class Hook implements IXposedHookLoadPackage {
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
         if (!SYSTEMUI.equals(lpparam.packageName)) return;
-        log("Volana 2.4.1: chargé dans System UI");
+        log("Volana 2.4.2: chargé dans System UI");
         try {
             XposedHelpers.findAndHookMethod(
                     "com.android.systemui.statusbar.policy.Clock", lpparam.classLoader,
@@ -373,6 +373,11 @@ public class Hook implements IXposedHookLoadPackage {
 
     private MoonView moon(Context context, TextView clock, SharedPreferences p) {
         Place.load(p);
+        try {
+            BreezyArt.init(context.createPackageContext("io.github.vxhxnx.volana", 0));
+        } catch (Throwable t) {
+            log("Volana: icônes Breezy illisibles, style Volana: " + t);
+        }
         int style = p.getInt(Config.STYLE, 0);
         MoonView moon = new MoonView(context, clock, Sky.south(),
                 style > 0 ? texture(context) : null,
@@ -490,6 +495,7 @@ public class Hook implements IXposedHookLoadPackage {
                         .putLong(Config.ABSENT_UNTIL, i.getLongExtra(Config.ABSENT_UNTIL, 0))
                         .putInt(Config.SUN_STYLE, i.getIntExtra(Config.SUN_STYLE, 0))
                         .putInt(Config.MOTION, i.getIntExtra(Config.MOTION, 1))
+                        .putInt(Config.ICONS, i.getIntExtra(Config.ICONS, 0))
                         .putBoolean(Config.SUNRISE, i.getBooleanExtra(Config.SUNRISE, false))
                         .putBoolean(Config.SUNSET, i.getBooleanExtra(Config.SUNSET, false))
                         .putLong(Config.SUN_PREVIEW_UNTIL,

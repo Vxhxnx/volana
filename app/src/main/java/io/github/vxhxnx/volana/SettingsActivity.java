@@ -647,18 +647,28 @@ public class SettingsActivity extends ScreenActivity {
         page = sub;
         begin(L.t("Seulement avec le ciel vivant ou la météo.",
                 "Only with the living sky or the weather."), () -> module()
-                && (prefs.getInt(Config.ABSENT, 0) == SkyState.MODE_SKY || weatherInBar()));
+                && (prefs.getInt(Config.ABSENT, 0) == SkyState.MODE_SKY
+                || weatherInBar() && prefs.getInt(Config.ICONS, 0) == 0));
         group(L.t("Style du soleil", "Sun style"), BLOCK, 18);
         radios(new String[]{L.t("A. Rayons qui tournent", "A. Turning rays"),
                 L.t("B. Halo qui respire", "B. Breathing halo"),
                 L.t("C. Rayons qui scintillent", "C. Twinkling rays")}, Config.SUN_STYLE, 0);
-        page = (LinearLayout) page.getParent();
+        end();
+        page = sub;
+        begin(L.t("Seulement avec le ciel vivant ou la météo.",
+                "Only with the living sky or the weather."), () -> module()
+                && (prefs.getInt(Config.ABSENT, 0) == SkyState.MODE_SKY || weatherInBar()));
         group(L.t("Animer le soleil et la météo", "Animate the sun and the weather"), BLOCK, 18);
         radios(new String[]{L.t("Jamais", "Never"),
                 L.t("À l'allumage de l'écran", "When the screen turns on"),
-                L.t("Toutes les minutes (écran allumé)", "Every minute (screen on)")},
+                L.t("Toutes les minutes (écran allumé)", "Every minute (screen on)"),
+                L.t("En continu (écran allumé)", "Continuously (screen on)")},
                 Config.MOTION, 1);
+        note(L.t("En continu utilise plus de batterie.", "Continuously uses more battery."));
         end();
+        page = sub;
+        group(L.t("Icônes météo", "Weather icons"), BLOCK, 18);
+        radios(new String[]{"Volana", "Breezy"}, Config.ICONS, 0);
     }
 
     private void previewSun(boolean set) {
@@ -796,6 +806,9 @@ public class SettingsActivity extends ScreenActivity {
                 + "par Ruslan Kabatsayev, données NASA LRO. CC BY-SA 4.0.",
                 "Derived from the Stellarium map by Ruslan Kabatsayev, NASA LRO data. "
                 + "CC BY-SA 4.0."));
+        card(sub, L.t("Icônes météo Breezy", "Breezy weather icons"), L.t("Issues de Breezy "
+                + "Weather, LGPL-3.0. Animations adaptées par Volana.",
+                "From Breezy Weather, LGPL-3.0. Animations adapted by Volana."));
         card(sub, L.t("Calculs et données", "Computations and data"),
                 L.t("Formules de Jean Meeus, éléments planétaires NASA JPL, comètes COBS "
                 + "(cobs.si), météo Open-Meteo.com (CC BY 4.0).",

@@ -160,6 +160,13 @@ public final class PopupActivity extends ScreenActivity {
                         at);
                 if (byDay) low[i] = Forecast.value(series, "temperature_2m_min", at);
             }
+            // The "Now" column shows the measured weather, like the status bar.
+            Forecast.Now current = byDay ? null : Forecast.now(this);
+            if (current != null && count > 0) {
+                codes[0] = current.code;
+                nights[0] = current.night;
+                high[0] = current.temperature;
+            }
             chart.set(labels, codes, nights, high, low, "°", rain);
             chart.mark(0, byDay ? L.t("Auj.", "Today") : L.t("Maint.", "Now"));
             return true;

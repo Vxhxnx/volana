@@ -12,13 +12,14 @@ final class SkyState {
     private static final long STALE = 3 * 3600000L;
 
     final boolean previewSet;
-    final int mode, sunStyle, motion, size, code, degrees;
+    final int icons, mode, sunStyle, motion, size, code, degrees;
     final boolean sunrise, sunset, temperature;
     final int temperaturePlace, temperatureSize;
     final long previewUntil, sunPreviewUntil, weatherTime;
 
     SkyState() {
         previewSet = false;
+        icons = 0;
         mode = sunStyle = motion = size = code = degrees = 0;
         sunrise = sunset = temperature = false;
         temperaturePlace = temperatureSize = 0;
@@ -30,6 +31,7 @@ final class SkyState {
         previewSet = p.getBoolean(Config.SUN_PREVIEW_SET, false);
         sunStyle = p.getInt(Config.SUN_STYLE, 0);
         motion = p.getInt(Config.MOTION, 1);
+        icons = p.getInt(Config.ICONS, 0);
         size = p.getInt(Config.WEATHER_SIZE, 0);
         code = p.getInt(Config.WEATHER_CODE, 0);
         degrees = p.getInt(Config.WEATHER_DEG, 0);

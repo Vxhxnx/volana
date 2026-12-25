@@ -207,6 +207,9 @@ public final class Notice extends BroadcastReceiver {
         int column = 160;
         int sun = context.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE)
                 .getInt(Config.SUN_STYLE, 0);
+        int icons = context.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE)
+                .getInt(Config.ICONS, 0);
+        BreezyArt.init(context);
         Bitmap picture = Bitmap.createBitmap(column * Forecast.Now.HOURS, 290,
                 Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(picture);
@@ -220,7 +223,7 @@ public final class Notice extends BroadcastReceiver {
                     0xFFC9CDDD, false);
             canvas.save();
             canvas.translate(x - 48, 68);
-            SkyArt.weather(canvas, 96, now.codes[i], now.nights[i], 0xFFFFFFFF, -1, sun);
+            SkyArt.weather(canvas, 96, now.codes[i], now.nights[i], 0xFFFFFFFF, -1, sun, icons);
             canvas.restore();
             write(canvas, paint, now.temperatures[i] + "°", x, 216, 46, 0xFFEEF0FA, true);
             if (now.rains[i] >= 0) {
@@ -228,7 +231,7 @@ public final class Notice extends BroadcastReceiver {
             }
         }
         Bitmap small = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888);
-        SkyArt.weather(new Canvas(small), 96, now.code, now.night, 0xFFFFFFFF, -1, sun);
+        SkyArt.weather(new Canvas(small), 96, now.code, now.night, 0xFFFFFFFF, -1, sun, icons);
         android.widget.RemoteViews big = new android.widget.RemoteViews(context.getPackageName(),
                 R.layout.notification);
         big.setImageViewBitmap(R.id.image, picture);

@@ -187,8 +187,9 @@ final class SkyArt {
 
     /** code: WMO weather code (Open-Meteo). */
     static void weather(Canvas canvas, float side, int code, boolean night, int color, float t,
-                        int sunStyle) {
+                        int sunStyle, int icons) {
         boolean lightBar = ((color >> 16 & 255) * 3 + (color >> 8 & 255) * 6 + (color & 255)) < 1280;
+        if (icons == 1 && BreezyArt.draw(canvas, side, code, night, lightBar, t)) return;
         float drift = t < 0 ? 0 : (float) Math.sin(2 * Math.PI * t / 2.5f);
         if (code == 0) {
             if (night) stars(canvas, side, color, t);

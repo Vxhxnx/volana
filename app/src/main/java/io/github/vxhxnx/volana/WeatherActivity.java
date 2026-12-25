@@ -145,8 +145,10 @@ public final class WeatherActivity extends ScreenActivity {
         final boolean night = now.optInt("is_day", 1) == 0;
         View icon = new View(this) {
             @Override protected void onDraw(Canvas canvas) {
+                BreezyArt.init(getContext());
                 SkyArt.weather(canvas, getWidth(), code, night, 0xFFFFFFFF, -1,
-                        prefs.getInt(Config.SUN_STYLE, 0));
+                        prefs.getInt(Config.SUN_STYLE, 0),
+                        prefs.getInt(Config.ICONS, 0));
             }
         };
         row.addView(icon, new LinearLayout.LayoutParams(dp(76), dp(76)));
@@ -193,6 +195,13 @@ public final class WeatherActivity extends ScreenActivity {
                     quality[i] = Forecast.value(airHours, "european_aqi", k);
                 }
             }
+        }
+        // The "Now" column shows the measured weather, like the status bar.
+        Forecast.Now current = Forecast.now(this);
+        if (current != null && count > 0) {
+            codes[0] = current.code;
+            nights[0] = current.night;
+            temperature[0] = current.temperature;
         }
         chart(L.t("Heure par heure", "Hour by hour"), hourlyTab, tab -> {
             hourlyTab = tab;

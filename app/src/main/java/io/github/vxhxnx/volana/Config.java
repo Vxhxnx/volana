@@ -31,7 +31,8 @@ final class Config {
     static final String ABSENT = "absent";     // moon not in the sky: see SkyState
     static final String ABSENT_UNTIL = "absent_until"; // preview (end time)
     static final String SUN_STYLE = "sun_style";   // 0 = turning rays, 1 = halo, 2 = twinkling
-    static final String MOTION = "motion";     // sun and weather: 0 = never, 1 = screen on, 2 = every minute
+    static final String MOTION = "motion";     // sun and weather: 0 = never, 1 = screen on, 2 = every minute, 3 = always
+    static final String ICONS = "icons";     // weather icons: 0 = Volana, 1 = Breezy
     static final String SUNRISE = "sunrise";   // animation around sunrise
     static final String SUNSET = "sunset";
     static final String SUN_PREVIEW_UNTIL = "sun_preview_until";
@@ -88,6 +89,7 @@ final class Config {
                 .putExtra(ABSENT_UNTIL, p.getLong(ABSENT_UNTIL, 0))
                 .putExtra(SUN_STYLE, p.getInt(SUN_STYLE, 0))
                 .putExtra(MOTION, p.getInt(MOTION, 1))
+                .putExtra(ICONS, p.getInt(ICONS, 0))
                 .putExtra(SUNRISE, p.getBoolean(SUNRISE, false))
                 .putExtra(SUNSET, p.getBoolean(SUNSET, false))
                 .putExtra(SUN_PREVIEW_UNTIL, p.getLong(SUN_PREVIEW_UNTIL, 0))

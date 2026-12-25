@@ -55,6 +55,7 @@ Affiche la **vraie phase de la lune dans la barre d'état**, **avec ou sans root
 ## Credits / Crédits
 
 - Moon image: derived (cropped, projected, converted to grayscale) from the Moon map of [Stellarium](https://github.com/Stellarium/stellarium), by Ruslan Kabatsayev from NASA LRO data, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- Breezy weather icons: from [Breezy Weather](https://github.com/breezy-weather/breezy-weather), LGPL-3.0 (see [app/src/main/assets/breezy/LICENSE](app/src/main/assets/breezy/LICENSE)). Animations adapted for Volana.
 - Astronomy: formulas after Jean Meeus, *Astronomical Algorithms*; planetary elements from NASA JPL.
 - Comets: [COBS](https://cobs.si).
 - Weather: [Open-Meteo](https://open-meteo.com), CC BY 4.0.
