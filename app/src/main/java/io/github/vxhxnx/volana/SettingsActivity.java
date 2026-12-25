@@ -31,7 +31,15 @@ public class SettingsActivity extends Activity {
     private Calendar chosen;
     private Switch agendaSwitch;
     private static final int AGENDA = 3, EXPORT = 4, IMPORT = 5;
-    private LinearLayout sunCard;
+    private static final int HOME = 0, SKY = 1, SETTINGS = 2, BAR = 10, LOOK = 11, AGENDA_NOTES = 12,
+            NOTIFICATIONS = 13, LANGUAGE = 14, HELP = 15;
+    private static final int ACCENT = 0xFFB9C6EE, MUTED = 0xFFA9ACB8, BLOCK = 0xFF23252F;
+    private final android.util.SparseArray<ScrollView> screens = new android.util.SparseArray<>();
+    private final TextView[] tabs = new TextView[3];
+    private final TextView[] tabIcons = new TextView[3];
+    private android.widget.FrameLayout frame;
+    private int screen = HOME;
+    private android.window.OnBackInvokedCallback back;
     private long redUntil;
     private TextView cometText;
     private TextView placeText;
@@ -45,15 +53,20 @@ public class SettingsActivity extends Activity {
         prefs = getSharedPreferences(Config.PREFS, MODE_PRIVATE);
         L.en = prefs.getBoolean(Config.ENGLISH, false);
         Place.load(prefs);
-        page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        int pad = dp(20);
-        page.setPadding(pad, pad, pad, pad);
+        frame = new android.widget.FrameLayout(this);
+        screens.clear();
 
         long now = System.currentTimeMillis();
         double p = Moon.phase(now);
         long full = Moon.nextFull(now);
-        text("Volana", 28).setGravity(Gravity.CENTER_HORIZONTAL);
+        Calendar midnight = Calendar.getInstance(Sky.ZONE);
+        midnight.set(Calendar.HOUR_OF_DAY, 0);
+        midnight.set(Calendar.MINUTE, 0);
+        midnight.set(Calendar.SECOND, 0);
+        midnight.set(Calendar.MILLISECOND, 0);
+
+        // Home: the moon, the place, then the calendar.
+        newScreen(HOME, "Volana");
         inactive = warning();
         Bitmap texture = null;
         try {
@@ -61,60 +74,68 @@ public class SettingsActivity extends Activity {
         } catch (java.io.IOException e) {
             text(L.t("Image indisponible", "Image unavailable"), 14);
         }
+        LinearLayout home = page;
+        group(null, 0xFF445273, 30);
         if (texture != null) {
             hero = new HeroView(this, texture, Sky.south(), tint(), appStyle());
             hero.options(prefs);
-            page.addView(hero, new LinearLayout.LayoutParams(-1, dp(260)));
+            page.addView(hero, new LinearLayout.LayoutParams(-1, dp(240)));
         }
-        centered(format("EEEE d MMMM", now), 15, 0xFF969EB4);
-        centered(Moon.name(p), 26, 0xFFEBEEF8);
-        centered(Math.round(Moon.illumination(p) * 100) + L.t(" % éclairée", " % lit"), 16, 0xFFEBEEF8);
+        centered(format("EEEE d MMMM", now), 14, 0xFFC6CFF0);
+        centered(Moon.name(p), 24, 0xFFFFFFFF);
+        centered(Math.round(Moon.illumination(p) * 100) + L.t(" % éclairée", " % lit"), 15, 0xFFEBEEF8);
+        long[] moonTimes = Sky.riseSet(midnight.getTimeInMillis(), true);
+        centered(L.t("Lever ", "Rise ") + clock(moonTimes[0]) + L.t("  ·  coucher ", "  ·  set ")
+                + clock(moonTimes[1]), 14, 0xFFEBEEF8);
         centered(L.t("Prochaine pleine lune : ", "Next full moon: ")
                 + (full < 0 ? "-" : format(L.t("d MMMM 'vers' HH:mm", "d MMMM 'around' HH:mm"), full)),
-                15, 0xFFFFD68C);
+                13, 0xFFFFE0A8);
+        page = home;
 
-        noticeSwitch = toggle(L.t("Lune en notification (sans root)",
-                "Moon as a notification (no root)"), Config.NOTICE, false);
-        noticeSwitch.setOnCheckedChangeListener((b, checked) -> {
-            if (checked && android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(
-                    android.Manifest.permission.POST_NOTIFICATIONS)
-                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},
-                        NOTIFY);
-                return;
-            }
-            setNotice(checked);
-        });
-        text(L.t("La phase du jour en blanc dans la barre d'état, place choisie par Android.",
-                "Today's phase in white in the status bar, placed by Android."), 13);
-
-        Calendar midnight = Calendar.getInstance(Sky.ZONE);
-        midnight.set(Calendar.HOUR_OF_DAY, 0);
-        midnight.set(Calendar.MINUTE, 0);
-        midnight.set(Calendar.SECOND, 0);
-        midnight.set(Calendar.MILLISECOND, 0);
-        text("\n" + L.t("Aujourd'hui", "Today"), 18);
+        group(null, 0xFF000000, 18);
         placeText = text("", 15);
         showPlace();
-        Button locate = new Button(this);
-        locate.setText(L.t("Utiliser ma position (GPS)", "Use my location (GPS)"));
-        locate.setOnClickListener(v -> locate());
-        page.addView(locate);
-        Button manual = new Button(this);
-        manual.setText(L.t("Saisir ma position", "Enter my location"));
-        manual.setOnClickListener(v -> typePlace());
-        page.addView(manual);
-        page.addView(card(L.t("Lune", "Moon"), Sky.riseSet(midnight.getTimeInMillis(), true)));
-        sunCard = card(L.t("Soleil", "Sun"), Sky.riseSet(midnight.getTimeInMillis(), false));
-        page.addView(sunCard);
-        Switch sun = toggle(L.t("Afficher le soleil", "Show the sun"), Config.SUN, false);
-        sun.setOnCheckedChangeListener((b, checked) -> {
-            prefs.edit().putBoolean(Config.SUN, checked).apply();
-            sunCard.setVisibility(checked ? LinearLayout.VISIBLE : LinearLayout.GONE);
-        });
-        sunCard.setVisibility(sun.isChecked() ? LinearLayout.VISIBLE : LinearLayout.GONE);
+        long[] sunTimes = Sky.riseSet(midnight.getTimeInMillis(), false);
+        text(L.t("Soleil : ", "Sun: ") + clock(sunTimes[0]) + " – " + clock(sunTimes[1]), 13)
+                .setTextColor(MUTED);
+        button(page, L.t("Utiliser ma position (GPS)", "Use my location (GPS)"), this::locate);
+        button(page, L.t("Saisir ma position", "Enter my location"), this::typePlace);
+        page = home;
 
-        text(L.t("\nProchains événements", "\nUpcoming events"), 18);
+        if (texture != null) {
+            group(null, BLOCK, 18);
+            calendar = new CalendarView(this, texture, Sky.south(), tint(), appStyle());
+            LinearLayout header = new LinearLayout(this);
+            header.setGravity(Gravity.CENTER_VERTICAL);
+            header.setPadding(0, 0, 0, dp(8));
+            TextView title = new TextView(this);
+            title.setTextSize(18);
+            title.setGravity(Gravity.CENTER);
+            Runnable name = () -> title.setText(new SimpleDateFormat("LLLL yyyy", L.locale())
+                    .format(calendar.month().getTime()));
+            Button previous = pill("‹", () -> { calendar.move(-1); name.run(); closeDay(); });
+            Button following = pill("›", () -> { calendar.move(1); name.run(); closeDay(); });
+            name.run();
+            header.addView(previous, new LinearLayout.LayoutParams(dp(56), dp(40)));
+            header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+            header.addView(following, new LinearLayout.LayoutParams(dp(56), dp(40)));
+            page.addView(header);
+            page.addView(calendar, new LinearLayout.LayoutParams(-1, -2));
+            dayPanel = new LinearLayout(this);
+            dayPanel.setOrientation(LinearLayout.VERTICAL);
+            page.addView(dayPanel);
+            calendar.onDay(day -> {
+                chosen = day;
+                showDay();
+            });
+            markNotes();
+            page = home;
+        }
+
+        // Sky: events, comets, red moon.
+        newScreen(SKY, L.t("Ciel", "Sky"));
+        LinearLayout sky = page;
+        group(L.t("Prochains événements", "Upcoming events"), BLOCK, 18);
         long tonight = Events.upcoming(now);
         int listed = 0;
         String last = "";
@@ -138,17 +159,15 @@ public class SettingsActivity extends Activity {
                     Events.nightStart(night) + 43200000L)) > 0.6
                     ? L.t(" (lune gênante)", " (bright moon)") : ""));
         }
+        page = sky;
 
-        text(L.t("\nComètes", "\nComets"), 18);
+        group(L.t("Comètes", "Comets"), BLOCK, 18);
         Switch comets = toggle(L.t("Chercher les comètes sur Internet (cobs.si)",
                 "Look for comets online (cobs.si)"), Config.COMETS_ON, false);
-        text(L.t("Envoie à cobs.si votre position arrondie au degré, une fois par jour.",
-                "Sends your location, rounded to the degree, to cobs.si once a day."), 13);
+        note(L.t("Envoie à cobs.si votre position arrondie au degré, une fois par jour.",
+                "Sends your location, rounded to the degree, to cobs.si once a day."));
         cometText = text("", 15);
-        Button update = new Button(this);
-        update.setText(L.t("Actualiser les comètes", "Refresh comets"));
-        update.setOnClickListener(v -> fetchComets());
-        page.addView(update);
+        button(page, L.t("Actualiser les comètes", "Refresh comets"), this::fetchComets);
         showComets();
         comets.setOnCheckedChangeListener((b, checked) -> {
             prefs.edit().putBoolean(Config.COMETS_ON, checked).apply();
@@ -156,65 +175,142 @@ public class SettingsActivity extends Activity {
             else showComets();
             send();
         });
-        sendOnChange(toggle(L.t("Icône des événements à côté de la lune", "Event icon next to the moon"), Config.EVENTS, true),
-                Config.EVENTS);
+        page = sky;
 
         long[] eclipse = Sky.nextVisibleEclipse(now);
-        text(L.t("\nLune rouge", "\nRed moon"), 18);
+        group(L.t("Lune rouge", "Red moon"), BLOCK, 18);
         text(eclipse == null ? L.t("Aucune éclipse totale connue.", "No known total eclipse.")
                 : L.t("Prochaine éclipse totale visible : ", "Next visible total eclipse: ")
                 + format(L.t("d MMMM yyyy, 'de' HH:mm", "d MMMM yyyy, 'from' HH:mm"), eclipse[0])
                 + format(L.t(" 'à' HH:mm", " 'to' HH:mm"), eclipse[1]), 15);
-        Button preview = new Button(this);
-        preview.setText(L.t("Aperçu lune rouge (30 s)", "Red moon preview (30 s)"));
-        preview.setOnClickListener(v -> {
+        button(page, L.t("Aperçu lune rouge (30 s)", "Red moon preview (30 s)"), () -> {
             redUntil = System.currentTimeMillis() + 30000;
             send();
             redraw();
-            page.postDelayed(this::redraw, 30100);
+            frame.postDelayed(this::redraw, 30100);
+            toast(L.t("Regarde la barre d'état ou l'accueil pendant 30 secondes.",
+                    "Look at the status bar or the home tab for 30 seconds."));
         });
-        page.addView(preview);
 
-        if (texture != null) {
-            calendar = new CalendarView(this, texture, Sky.south(), tint(), appStyle());
-            LinearLayout header = new LinearLayout(this);
-            header.setPadding(0, pad, 0, pad / 2);
-            TextView title = new TextView(this);
-            title.setTextSize(19);
-            title.setGravity(Gravity.CENTER);
-            Runnable name = () -> title.setText(new SimpleDateFormat("LLLL yyyy", L.locale())
-                    .format(calendar.month().getTime()));
-            Button previous = new Button(this);
-            previous.setText("‹");
-            previous.setOnClickListener(v -> { calendar.move(-1); name.run(); closeDay(); });
-            Button following = new Button(this);
-            following.setText("›");
-            following.setOnClickListener(v -> { calendar.move(1); name.run(); closeDay(); });
-            name.run();
-            header.addView(previous, new LinearLayout.LayoutParams(dp(56), -2));
-            header.addView(title, new LinearLayout.LayoutParams(0, -1, 1));
-            header.addView(following, new LinearLayout.LayoutParams(dp(56), -2));
-            page.addView(header);
-            page.addView(calendar, new LinearLayout.LayoutParams(-1, -2));
-            dayPanel = new LinearLayout(this);
-            dayPanel.setOrientation(LinearLayout.VERTICAL);
-            page.addView(dayPanel);
-            calendar.onDay(day -> {
-                chosen = day;
-                showDay();
-            });
-            markNotes();
-        }
+        // Settings, by category.
+        newScreen(SETTINGS, L.t("Réglages", "Settings"));
+        header(L.t("Lune", "Moon"));
+        row(L.t("Barre d'état", "Status bar"), L.t("Position, taille, écran verrouillé",
+                "Position, size, lock screen"), BAR, true, false);
+        row(L.t("Apparence", "Appearance"), L.t("Style, teinte, halo, étoiles",
+                "Style, tint, halo, stars"), LOOK, false, true);
+        header(L.t("Mes données", "My data"));
+        row(L.t("Agenda et notes", "Calendar and notes"), L.t("Calendrier Volana, export, import",
+                "Volana calendar, export, import"), AGENDA_NOTES, true, false);
+        row("Notifications", L.t("Lune en notification, sans root",
+                "Moon as a notification, no root"), NOTIFICATIONS, false, true);
+        header(L.t("Application", "App"));
+        row("Langue / Language", L.en ? "English" : "Français", LANGUAGE, true, false);
+        row(L.t("Aide", "Help"), L.t("Redémarrer l'interface, journal",
+                "Restart System UI, debug log"), HELP, false, true);
 
-        text(L.t("\nRéglages", "\nSettings"), 22);
-        text("\nLangue / Language", 18);
+        newScreen(BAR, "‹  " + L.t("Barre d'état", "Status bar"));
+        LinearLayout sub = page;
+        group("Position", BLOCK, 18);
+        radios(new String[]{L.t("A. À droite de l'heure", "A. Right of the clock"),
+                L.t("B. Au centre (sous la caméra)", "B. Centre (under the camera)"),
+                L.t("C. À côté des icônes système", "C. Next to the system icons"),
+                L.t("D. À gauche du pourcentage de batterie", "D. Left of the battery percentage"),
+                L.t("E. À droite du pourcentage de batterie", "E. Right of the battery percentage")},
+                Config.POSITION, 0);
+        page = sub;
+        group(null, BLOCK, 18);
+        slider(L.t("Taille", "Size"), 8, 28, prefs.getInt(Config.SIZE, Config.DEFAULT_SIZE),
+                v -> save(Config.SIZE, v));
+        slider(L.t("Décalage horizontal", "Horizontal offset"), -60, 60, prefs.getInt(Config.OFFSET, 0),
+                v -> save(Config.OFFSET, v));
+        page = sub;
+        group(null, BLOCK, 18);
+        sendOnChange(toggle(L.t("Lune en haut de l'écran verrouillé", "Moon at the top of the lock screen"),
+                Config.LOCK_TOP, true), Config.LOCK_TOP);
+        sendOnChange(toggle(L.t("Icône des événements à côté de la lune", "Event icon next to the moon"),
+                Config.EVENTS, true), Config.EVENTS);
+
+        newScreen(LOOK, "‹  " + L.t("Apparence", "Appearance"));
+        sub = page;
+        group(L.t("Style de la lune", "Moon style"), BLOCK, 18);
+        radios(new String[]{L.t("Simple (couleur de l'heure)", "Simple (clock colour)"),
+                L.t("A. Actuelle", "A. Classic"), L.t("B. Photo lumineuse", "B. Bright photo"),
+                L.t("C. Dessin épuré", "C. Clean drawing")}, Config.STYLE, 0);
+        page = sub;
+        group(L.t("Teinte (styles A, B et C)", "Tint (styles A, B and C)"), BLOCK, 18);
+        radios(new String[]{L.t("Argent", "Silver"), L.t("Ivoire", "Ivory"), L.t("Dorée", "Golden")},
+                Config.TINT, Config.DEFAULT_TINT);
+        page = sub;
+        group(L.t("Apparence selon le ciel", "Sky appearance"), BLOCK, 18);
+        radios(new String[]{
+                L.t("Naturelle : pâle, puis orangée, puis blanche", "Natural: faint, then orange, then white"),
+                L.t("Simple : pâle sous l'horizon", "Simple: faint below the horizon"),
+                L.t("Fixe : toujours pleine", "Fixed: always full")}, Config.SKY, Look.sky(prefs));
+        note(L.t("Dans l'appli, seule la teinte orangée s'applique.",
+                "In the app, only the orange tint applies."));
+        page = sub;
+        group(L.t("Effets", "Effects"), BLOCK, 18);
+        look(L.t("Animations (la nuit)", "Animations (at night)"), Config.ANIM, true);
+        look(L.t("Petites étoiles", "Tiny stars"), Config.SPARKS, true);
+        note(L.t("Taille des petites étoiles", "Tiny star size"));
+        radios(new String[]{L.t("Très petites", "Very small"), L.t("Petites", "Small"),
+                L.t("Moyennes", "Medium")}, Config.SPARK_SIZE, 0);
+        look("Halo", Config.HALO, false);
+        note(L.t("Le jour, rien ne bouge. Dans la barre d'état, quelques secondes à l'allumage de l'écran.",
+                "Nothing moves by day. In the status bar, a few seconds when the screen turns on."));
+
+        newScreen(AGENDA_NOTES, "‹  " + L.t("Agenda et notes", "Calendar and notes"));
+        sub = page;
+        group(null, BLOCK, 18);
+        agendaSwitch = toggle(L.t("Calendrier Volana dans mon agenda",
+                "Volana calendar in my agenda"), Config.AGENDA, false);
+        agendaSwitch.setOnCheckedChangeListener((b, checked) -> {
+            if (checked && !Agenda.allowed(this)) {
+                requestPermissions(new String[]{android.Manifest.permission.READ_CALENDAR,
+                        android.Manifest.permission.WRITE_CALENDAR}, AGENDA);
+                return;
+            }
+            setAgenda(checked);
+        });
+        note(L.t("Phases et événements d'un an, dans un calendrier à part.",
+                "A year of phases and events, in a separate calendar."));
+        page = sub;
+        group(L.t("Mes notes", "My notes"), BLOCK, 18);
+        button(page, L.t("Exporter mes notes", "Export my notes"), () -> startActivityForResult(
+                new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
+                        .addCategory(android.content.Intent.CATEGORY_OPENABLE)
+                        .setType("application/json")
+                        .putExtra(android.content.Intent.EXTRA_TITLE, "volana-notes.json"), EXPORT));
+        button(page, L.t("Importer des notes", "Import notes"), () -> startActivityForResult(
+                new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(android.content.Intent.CATEGORY_OPENABLE)
+                        .setType("*/*"), IMPORT));
+
+        newScreen(NOTIFICATIONS, "‹  Notifications");
+        group(null, BLOCK, 18);
+        noticeSwitch = toggle(L.t("Lune en notification (sans root)",
+                "Moon as a notification (no root)"), Config.NOTICE, false);
+        noticeSwitch.setOnCheckedChangeListener((b, checked) -> {
+            if (checked && android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(
+                    android.Manifest.permission.POST_NOTIFICATIONS)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},
+                        NOTIFY);
+                return;
+            }
+            setNotice(checked);
+        });
+        note(L.t("La phase du jour en blanc dans la barre d'état, place choisie par Android.",
+                "Today's phase in white in the status bar, placed by Android."));
+
+        newScreen(LANGUAGE, "‹  Langue / Language");
+        group(null, BLOCK, 18);
         RadioGroup languages = new RadioGroup(this);
         languages.setSaveFromParentEnabled(false);
         String[] choices = {"Français", "English"};
         for (int i = 0; i < 2; i++) {
-            RadioButton button = new RadioButton(this);
-            button.setText(choices[i]);
-            button.setId(200 + i);
+            RadioButton button = radio(choices[i], 200 + i);
             languages.addView(button);
         }
         languages.check(L.en ? 201 : 200);
@@ -227,93 +323,33 @@ public class SettingsActivity extends Activity {
             recreate();
         });
         page.addView(languages);
-        text("\nPosition", 18);
-        radios(new String[]{L.t("A. À droite de l'heure", "A. Right of the clock"),
-                L.t("B. Au centre (sous la caméra)", "B. Centre (under the camera)"),
-                L.t("C. À côté des icônes système", "C. Next to the system icons"),
-                L.t("D. À gauche du pourcentage de batterie", "D. Left of the battery percentage"),
-                L.t("E. À droite du pourcentage de batterie", "E. Right of the battery percentage")},
-                Config.POSITION, 0);
-        text(L.t("\nStyle de la lune", "\nMoon style"), 18);
-        radios(new String[]{L.t("Simple (couleur de l'heure)", "Simple (clock colour)"),
-                L.t("A. Actuelle", "A. Classic"), L.t("B. Photo lumineuse", "B. Bright photo"),
-                L.t("C. Dessin épuré", "C. Clean drawing")}, Config.STYLE, 0);
-        text(L.t("\nTeinte (styles A, B et C)", "\nTint (styles A, B and C)"), 18);
-        radios(new String[]{L.t("Argent", "Silver"), L.t("Ivoire", "Ivory"), L.t("Dorée", "Golden")}, Config.TINT, Config.DEFAULT_TINT);
 
-        slider(L.t("Taille", "Size"), 8, 28, prefs.getInt(Config.SIZE, Config.DEFAULT_SIZE),
-                v -> save(Config.SIZE, v));
-        slider(L.t("Décalage horizontal", "Horizontal offset"), -60, 60, prefs.getInt(Config.OFFSET, 0),
-                v -> save(Config.OFFSET, v));
+        newScreen(HELP, "‹  " + L.t("Aide", "Help"));
+        sub = page;
+        group(null, BLOCK, 18);
+        button(page, L.t("Appliquer les réglages", "Apply settings"), this::send);
+        button(page, L.t("Redémarrer l'interface", "Restart System UI"), this::restartSystemUi);
+        page = sub;
+        group(null, BLOCK, 18);
+        button(page, L.t("Partager le journal de débogage", "Share the debug log"),
+                () -> new Thread(() -> {
+                    String log = Report.build(getApplicationContext());
+                    runOnUiThread(() -> startActivity(android.content.Intent.createChooser(
+                            new android.content.Intent(android.content.Intent.ACTION_SEND)
+                                    .setType("text/plain")
+                                    .putExtra(android.content.Intent.EXTRA_TEXT, log), "Volana")));
+                }).start());
+        note(L.t("Modèle, version d'Android et journal de Volana. Jamais votre position.",
+                "Model, Android version and Volana log. Never your location."));
 
-        text(L.t("\nApparence selon le ciel", "\nSky appearance"), 18);
-        radios(new String[]{
-                L.t("Naturelle : pâle, puis orangée, puis blanche", "Natural: faint, then orange, then white"),
-                L.t("Simple : pâle sous l'horizon", "Simple: faint below the horizon"),
-                L.t("Fixe : toujours pleine", "Fixed: always full")}, Config.SKY, Look.sky(prefs));
-        text(L.t("Dans l'appli, seule la teinte orangée s'applique.",
-                "In the app, only the orange tint applies."), 13);
-        look(L.t("Animations (la nuit)", "Animations (at night)"), Config.ANIM, true);
-        look(L.t("Petites étoiles", "Tiny stars"), Config.SPARKS, true);
-        text(L.t("Taille des petites étoiles", "Tiny star size"), 16);
-        radios(new String[]{L.t("Très petites", "Very small"), L.t("Petites", "Small"),
-                L.t("Moyennes", "Medium")}, Config.SPARK_SIZE, 0);
-        look("Halo", Config.HALO, false);
-        text(L.t("Le jour, rien ne bouge. Dans la barre d'état, quelques secondes à l'allumage de l'écran.",
-                "Nothing moves by day. In the status bar, a few seconds when the screen turns on."), 13);
-        sendOnChange(toggle(L.t("Lune en haut de l'écran verrouillé", "Moon at the top of the lock screen"), Config.LOCK_TOP, true),
-                Config.LOCK_TOP);
-
-        agendaSwitch = toggle(L.t("Calendrier Volana dans mon agenda",
-                "Volana calendar in my agenda"), Config.AGENDA, false);
-        agendaSwitch.setOnCheckedChangeListener((b, checked) -> {
-            if (checked && !Agenda.allowed(this)) {
-                requestPermissions(new String[]{android.Manifest.permission.READ_CALENDAR,
-                        android.Manifest.permission.WRITE_CALENDAR}, AGENDA);
-                return;
-            }
-            setAgenda(checked);
-        });
-        text(L.t("Phases et événements d'un an, dans un calendrier à part.",
-                "A year of phases and events, in a separate calendar."), 13);
-        button(page, L.t("Exporter mes notes", "Export my notes"), () -> startActivityForResult(
-                new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
-                        .addCategory(android.content.Intent.CATEGORY_OPENABLE)
-                        .setType("application/json")
-                        .putExtra(android.content.Intent.EXTRA_TITLE, "volana-notes.json"), EXPORT));
-        button(page, L.t("Importer des notes", "Import notes"), () -> startActivityForResult(
-                new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
-                        .addCategory(android.content.Intent.CATEGORY_OPENABLE)
-                        .setType("*/*"), IMPORT));
-
-        Button apply = new Button(this);
-        apply.setText(L.t("Appliquer", "Apply"));
-        apply.setOnClickListener(v -> send());
-        page.addView(apply);
-
-        Button restart = new Button(this);
-        restart.setText(L.t("Redémarrer l'interface", "Restart System UI"));
-        restart.setOnClickListener(v -> restartSystemUi());
-        page.addView(restart);
-
-        Button report = new Button(this);
-        report.setText(L.t("Partager le journal de débogage", "Share the debug log"));
-        report.setOnClickListener(v -> new Thread(() -> {
-            String log = Report.build(getApplicationContext());
-            runOnUiThread(() -> startActivity(android.content.Intent.createChooser(
-                    new android.content.Intent(android.content.Intent.ACTION_SEND)
-                            .setType("text/plain")
-                            .putExtra(android.content.Intent.EXTRA_TEXT, log), "Volana")));
-        }).start());
-        page.addView(report);
-        text(L.t("Modèle, version d'Android et journal de Volana. Jamais votre position.",
-                "Model, Android version and Volana log. Never your location."), 13);
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFitsSystemWindows(true);
-        scroll.setBackgroundColor(0xFF090B14);
-        scroll.addView(page);
-        setContentView(scroll);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setFitsSystemWindows(true);
+        root.setBackgroundColor(0xFF0E0F14);
+        root.addView(frame, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(navigation(), new LinearLayout.LayoutParams(-1, -2));
+        setContentView(root);
+        show(state == null ? HOME : state.getInt("screen", HOME));
 
         Widgets.update(this);
         Notice.update(this);
@@ -323,6 +359,174 @@ public class SettingsActivity extends Activity {
                 && now - prefs.getLong(Config.COMETS_TIME, 0) > 12 * 3600000L) {
             fetchComets();
         }
+    }
+
+    private void newScreen(int id, String title) {
+        page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(12), dp(12), dp(12), dp(24));
+        TextView heading = text(title, 22);
+        heading.setPadding(dp(6), dp(4), dp(6), dp(12));
+        if (id >= BAR) heading.setOnClickListener(v -> show(SETTINGS));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(page);
+        frame.addView(scroll);
+        screens.put(id, scroll);
+    }
+
+    /** Adds a rounded block to the screen; what follows goes into it. */
+    private void group(String title, int color, int radius) {
+        if (title != null) header(title);
+        LinearLayout block = new LinearLayout(this);
+        block.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(dp(radius));
+        block.setBackground(shape);
+        block.setClipToOutline(true);
+        block.setPadding(dp(16), dp(14), dp(16), dp(14));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(8);
+        page.addView(block, lp);
+        page = block;
+    }
+
+    private void header(String title) {
+        TextView view = text(title, 14);
+        view.setTextColor(ACCENT);
+        view.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        view.setPadding(dp(16), dp(14), dp(16), 0);
+    }
+
+    private void note(String value) {
+        TextView view = text(value, 13);
+        view.setTextColor(MUTED);
+        view.setPadding(0, dp(4), 0, dp(4));
+    }
+
+    /** One line of the settings list; opens a category. */
+    private void row(String title, String subtitle, int target, boolean first, boolean last) {
+        android.text.SpannableString value = new android.text.SpannableString(title + "\n" + subtitle);
+        value.setSpan(new android.text.style.RelativeSizeSpan(0.82f), title.length(), value.length(), 0);
+        value.setSpan(new android.text.style.ForegroundColorSpan(MUTED), title.length(), value.length(), 0);
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextSize(16);
+        view.setPadding(dp(18), dp(14), dp(18), dp(14));
+        float top = dp(first ? 18 : 6), bottom = dp(last ? 18 : 6);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(0xFF000000);
+        shape.setCornerRadii(new float[]{top, top, top, top, bottom, bottom, bottom, bottom});
+        view.setBackground(ripple(shape));
+        view.setOnClickListener(v -> show(target));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(first ? 8 : 3);
+        page.addView(view, lp);
+    }
+
+    private android.graphics.drawable.Drawable ripple(GradientDrawable shape) {
+        return new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x33B9C6EE), shape, null);
+    }
+
+    private Button pill(String label, Runnable action) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextColor(0xFF1C2440);
+        button.setStateListAnimator(null);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(ACCENT);
+        shape.setCornerRadius(dp(24));
+        button.setBackground(ripple(shape));
+        button.setOnClickListener(v -> action.run());
+        return button;
+    }
+
+    private RadioButton radio(String label, int id) {
+        RadioButton button = new RadioButton(this);
+        button.setText(label);
+        button.setId(id);
+        button.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        return button;
+    }
+
+    private LinearLayout navigation() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setBackgroundColor(0xFF000000);
+        bar.setPadding(0, dp(8), 0, dp(8));
+        String[] icons = {"☾", "✦", "⚙\uFE0E"};
+        String[] names = {L.t("Accueil", "Home"), L.t("Ciel", "Sky"), L.t("Réglages", "Settings")};
+        for (int i = 0; i < 3; i++) {
+            final int target = i;
+            LinearLayout item = new LinearLayout(this);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setGravity(Gravity.CENTER_HORIZONTAL);
+            tabIcons[i] = new TextView(this);
+            tabIcons[i].setText(icons[i]);
+            tabIcons[i].setTextSize(18);
+            tabIcons[i].setGravity(Gravity.CENTER);
+            item.addView(tabIcons[i], new LinearLayout.LayoutParams(dp(60), dp(32)));
+            tabs[i] = new TextView(this);
+            tabs[i].setText(names[i]);
+            tabs[i].setTextSize(12);
+            tabs[i].setGravity(Gravity.CENTER);
+            item.addView(tabs[i]);
+            item.setOnClickListener(v -> show(target));
+            bar.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        return bar;
+    }
+
+    private void show(int target) {
+        if (screens.get(target) == null) target = HOME;
+        screen = target;
+        for (int i = 0; i < screens.size(); i++) {
+            screens.valueAt(i).setVisibility(screens.keyAt(i) == target
+                    ? android.view.View.VISIBLE : android.view.View.GONE);
+        }
+        int tab = target >= BAR ? SETTINGS : target;
+        for (int i = 0; i < 3; i++) {
+            int color = i == tab ? 0xFFFFFFFF : MUTED;
+            tabs[i].setTextColor(color);
+            tabIcons[i].setTextColor(color);
+            GradientDrawable shape = new GradientDrawable();
+            shape.setColor(i == tab ? 0xFF353C52 : 0);
+            shape.setCornerRadius(dp(16));
+            tabIcons[i].setBackground(shape);
+        }
+        handleBack();
+    }
+
+    /** Android 13 and later: the back gesture is only taken away from the home screen. */
+    private void handleBack() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return;
+        if (back == null) back = this::goBack;
+        getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(back);
+        if (screen != HOME) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, back);
+        }
+    }
+
+    private void goBack() {
+        show(screen >= BAR ? SETTINGS : HOME);
+    }
+
+    /** Android 11 and 12. */
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() {
+        if (screen == HOME) super.onBackPressed();
+        else goBack();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putInt("screen", screen);
+    }
+
+    private String clock(long time) {
+        return time < 0 ? "—" : format("HH:mm", time);
     }
 
     @Override protected void onResume() {
@@ -357,11 +561,11 @@ public class SettingsActivity extends Activity {
         inactive.setText(L.t("⚠ Module non actif : la lune ne peut pas s'afficher dans la barre d'état.\n\n"
                 + "Avec root :\n1. Ouvrez LSPosed (Vector).\n2. Activez le module Volana.\n"
                 + "3. Cochez « Interface système ».\n4. Redémarrez le téléphone.\n\n"
-                + "Sans root : activez « Lune en notification » ci-dessous.",
+                + "Sans root : Réglages, Notifications, « Lune en notification ».",
                 "⚠ Module not active: the moon cannot show in the status bar.\n\n"
                 + "With root:\n1. Open LSPosed (Vector).\n2. Enable the Volana module.\n"
                 + "3. Tick “System UI”.\n4. Reboot the phone.\n\n"
-                + "Without root: turn on “Moon as a notification” below."));
+                + "Without root: Settings, Notifications, “Moon as a notification”."));
     }
 
     /** Only the module, loaded in the system UI, answers this question. */
@@ -538,10 +742,9 @@ public class SettingsActivity extends Activity {
     }
 
     private void button(LinearLayout into, String label, Runnable action) {
-        Button button = new Button(this);
-        button.setText(label);
-        button.setOnClickListener(v -> action.run());
-        into.addView(button);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(46));
+        lp.topMargin = dp(8);
+        into.addView(pill(label, action), lp);
     }
 
     private void markNotes() {
@@ -786,42 +989,13 @@ public class SettingsActivity extends Activity {
         return format.format(new Date(time));
     }
 
-    private LinearLayout card(String name, long[] times) {
-        LinearLayout card = new LinearLayout(this);
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(0xFF101424);
-        shape.setCornerRadius(dp(16));
-        card.setBackground(shape);
-        card.setPadding(dp(16), dp(12), dp(16), dp(12));
-        card.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = new TextView(this);
-        title.setText(name);
-        title.setTextSize(18);
-        card.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        String[] labels = {L.t("Lever", "Rise"), L.t("Coucher", "Set")};
-        for (int i = 0; i < 2; i++) {
-            TextView value = new TextView(this);
-            value.setText(labels[i] + "\n" + (times[i] < 0 ? "—" : format("HH:mm", times[i])));
-            value.setTextSize(19);
-            value.setGravity(Gravity.CENTER);
-            card.addView(value, new LinearLayout.LayoutParams(dp(90), -2));
-        }
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = dp(8);
-        card.setLayoutParams(lp);
-        return card;
-    }
-
     private void radios(String[] labels, String key, int fallback) {
         RadioGroup group = new RadioGroup(this);
         // Do not restore the state on language change: ids repeat from one group
         // to another and the settings were changing by themselves.
         group.setSaveFromParentEnabled(false);
         for (int i = 0; i < labels.length; i++) {
-            RadioButton button = new RadioButton(this);
-            button.setText(labels[i]);
-            button.setId(100 + i);
-            group.addView(button);
+            group.addView(radio(labels[i], 100 + i));
         }
         group.check(100 + prefs.getInt(key, fallback));
         group.setOnCheckedChangeListener((g, id) -> {
@@ -838,6 +1012,9 @@ public class SettingsActivity extends Activity {
         button.setTextSize(16);
         button.setPadding(0, dp(8), 0, dp(8));
         button.setChecked(prefs.getBoolean(key, fallback));
+        int[][] states = {{android.R.attr.state_checked}, {}};
+        button.setThumbTintList(new android.content.res.ColorStateList(states, new int[]{ACCENT, 0xFFBBBBBB}));
+        button.setTrackTintList(new android.content.res.ColorStateList(states, new int[]{0xFF6B78A8, 0xFF4A4D59}));
         page.addView(button);
         return button;
     }
@@ -894,14 +1071,14 @@ public class SettingsActivity extends Activity {
     }
 
     private void slider(String label, int min, int max, int value, IntConsumer onChange) {
-        TextView title = text("\n" + label + " : " + value, 18);
+        TextView title = text(label + " : " + value, 16);
         SeekBar bar = new SeekBar(this);
         bar.setMin(min);
         bar.setMax(max);
         bar.setProgress(value);
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int v, boolean user) {
-                title.setText("\n" + label + " : " + v);
+                title.setText(label + " : " + v);
                 if (user) onChange.accept(v);
             }
             @Override public void onStartTrackingTouch(SeekBar s) {}

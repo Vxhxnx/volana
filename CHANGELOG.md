@@ -1,3 +1,7 @@
+## Volana 2.4
+
+- Nouvelle interface : Accueil, Ciel et Réglages rangés par catégorie / New interface: Home, Sky and Settings sorted by category.
+
 ## Volana 2.3
 
 - Notes sur chaque jour du calendrier, ajout à l'agenda, export et import / Notes on each calendar day, add to agenda, export and import.
