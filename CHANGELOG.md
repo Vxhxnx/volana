@@ -1,15 +1,15 @@
 ## Volana 2.4
 
-- Nouvelle interface : Accueil, Ciel et Réglages.
-- Cartes Lune et Soleil (lever et coucher), soleil au choix.
-- Lune absente, au choix : visible, rien, horizon, ciel vivant ou météo (Open-Meteo, facultative).
-- Soleil en trois styles, animations de lever et de coucher.
-- Notifications facultatives : la lune du jour et le lever de la lune.
-- Écran À propos.
-- Écran météo : heure par heure et sur 7 jours (temps, vent, UV, air), ouvert depuis l'accueil ou par un appui long sur l'icône.
-- Météo facultative sur les widgets ; notification permanente au choix (météo par heure ou lune).
-- En option avec le module : toucher l'icône de la barre d'état ouvre une petite fenêtre météo (heure par heure ou par jour).
-- Température en haut à droite ou à côté de l'icône, taille réglable.
+- Nouvelle interface : Accueil, Ciel et Réglages / New interface: Home, Sky and Settings.
+- Cartes Lune et Soleil (lever et coucher) / Moon and Sun cards (rise and set).
+- Lune absente, au choix : visible, rien, horizon, ciel vivant ou météo / When the moon is not up: keep it, nothing, horizon, living sky or weather.
+- Température à la taille et à la place voulues / Temperature in the size and place you choose.
+- Écran météo : heure par heure et sur 7 jours (temps, vent, UV, air) / Weather screen: hour by hour and over 7 days (sky, wind, UV, air).
+- Météo facultative sur les widgets et en notification permanente / Optional weather on the widgets and as a permanent notification.
+- En option avec le module : toucher l'icône de la barre d'état ouvre une fenêtre météo / Optional, with the module: tap the status bar icon for a weather window.
+- Trois styles de soleil, animations de lever et de coucher / Three sun styles, sunrise and sunset animations.
+- Notifications facultatives : lune du jour et lever de la lune / Optional notifications: moon of the day and moonrise.
+- Écran À propos / About screen.
 
 ## Volana 2.3
 
