@@ -38,6 +38,9 @@ final class Config {
     static final String WEATHER_EVERY = "weather_every"; // 0 = 30 minutes, 1 = one hour
     static final String WEATHER_TEMP = "weather_temp";
     static final String WEATHER_SIZE = "weather_size";   // 0, 1, 2
+    static final String TEMP_PLACE = "temp_place";       // 0 = top right, 1 = beside
+    static final String TEMP_SIZE = "temp_size";         // 1 (tiny) to 10
+    static final int DEFAULT_TEMP_SIZE = 3;
     static final String WEATHER_CODE = "weather_code";   // WMO code
     static final String WEATHER_DEG = "weather_deg";     // degrees Celsius
     static final String WEATHER_TIME = "weather_time";
@@ -85,6 +88,8 @@ final class Config {
                 .putExtra(SUN_PREVIEW_UNTIL, p.getLong(SUN_PREVIEW_UNTIL, 0))
                 .putExtra(WEATHER_TEMP, p.getBoolean(WEATHER_TEMP, false))
                 .putExtra(WEATHER_SIZE, p.getInt(WEATHER_SIZE, 0))
+                .putExtra(TEMP_PLACE, p.getInt(TEMP_PLACE, 0))
+                .putExtra(TEMP_SIZE, p.getInt(TEMP_SIZE, DEFAULT_TEMP_SIZE))
                 .putExtra(WEATHER_CODE, p.getInt(WEATHER_CODE, 0))
                 .putExtra(WEATHER_DEG, p.getInt(WEATHER_DEG, 0))
                 .putExtra(WEATHER_TIME, p.getLong(WEATHER_TIME, 0))

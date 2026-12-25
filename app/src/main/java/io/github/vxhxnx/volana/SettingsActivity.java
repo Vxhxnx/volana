@@ -464,7 +464,12 @@ public class SettingsActivity extends ScreenActivity {
             FetchJob.scheduleWeather(this);
         });
         look(L.t("Afficher la température", "Show the temperature"), Config.WEATHER_TEMP, false);
-        note(L.t("Taille :", "Size:"));
+        radios(new String[]{L.t("En haut à droite", "Top right"), L.t("À côté", "Beside")},
+                Config.TEMP_PLACE, 0);
+        slider(L.t("Taille de la température (1 = minuscule)", "Temperature size (1 = tiny)"), 1, 10,
+                prefs.getInt(Config.TEMP_SIZE, Config.DEFAULT_TEMP_SIZE),
+                v -> save(Config.TEMP_SIZE, v));
+        note(L.t("Taille de l'icône :", "Icon size:"));
         radios(new String[]{L.t("Petite", "Small"), L.t("Moyenne", "Medium"),
                 L.t("Grande", "Large")}, Config.WEATHER_SIZE, 0);
         weatherText = text("", 14);

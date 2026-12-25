@@ -223,7 +223,8 @@ final class MoonView extends View {
             int side = shown == SkyState.WEATHER ? Math.round(height * state.scale()) : height;
             float width = side;
             if (shown == SkyState.WEATHER && state.temperature) {
-                width += side * 0.12f + temperature(side).measureText(state.degrees + "°");
+                width = side * state.temperatureLeft()
+                        + temperature(side).measureText(state.degrees + "°");
             }
             if (beside) width += height * 0.9f;
             setMeasuredDimension(Math.round(width), side);
@@ -232,7 +233,7 @@ final class MoonView extends View {
 
     private Paint temperature(int side) {
         Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
-        text.setTextSize(side * 0.72f);
+        text.setTextSize(side * state.temperatureScale());
         text.setColor(color == 0 ? 0xFFFFFFFF : color);
         text.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         return text;
@@ -250,7 +251,12 @@ final class MoonView extends View {
         else if (shown == SkyState.WEATHER) {
             SkyArt.weather(canvas, side, state.code, Sky.sunHeight(now) < 0, color, t);
             if (state.temperature) {
-                canvas.drawText(state.degrees + "°", side * 1.12f, side * 0.76f, temperature(side));
+                Paint text = temperature(side);
+                // Top right: the digits touch the top. Beside: centred on the icon.
+                float digits = text.getTextSize() * 0.72f;
+                float baseline = state.temperatureOnTop() ? digits + side * 0.04f
+                        : (side + digits) / 2f;
+                canvas.drawText(state.degrees + "°", side * state.temperatureLeft(), baseline, text);
             }
         }
         if (event != Events.NONE && event != Events.SUPERMOON && event != Events.MICROMOON

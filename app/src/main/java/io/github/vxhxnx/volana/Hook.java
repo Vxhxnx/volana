@@ -352,6 +352,9 @@ public class Hook implements IXposedHookLoadPackage {
                                 i.getLongExtra(Config.SUN_PREVIEW_UNTIL, 0))
                         .putBoolean(Config.WEATHER_TEMP, i.getBooleanExtra(Config.WEATHER_TEMP, false))
                         .putInt(Config.WEATHER_SIZE, i.getIntExtra(Config.WEATHER_SIZE, 0))
+                        .putInt(Config.TEMP_PLACE, i.getIntExtra(Config.TEMP_PLACE, 0))
+                        .putInt(Config.TEMP_SIZE,
+                                i.getIntExtra(Config.TEMP_SIZE, Config.DEFAULT_TEMP_SIZE))
                         .putInt(Config.WEATHER_CODE, i.getIntExtra(Config.WEATHER_CODE, 0))
                         .putInt(Config.WEATHER_DEG, i.getIntExtra(Config.WEATHER_DEG, 0))
                         .putLong(Config.WEATHER_TIME, i.getLongExtra(Config.WEATHER_TIME, 0))

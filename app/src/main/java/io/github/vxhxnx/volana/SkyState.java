@@ -13,11 +13,13 @@ final class SkyState {
 
     final int mode, sunStyle, motion, size, code, degrees;
     final boolean sunrise, sunset, temperature;
+    final int temperaturePlace, temperatureSize;
     final long previewUntil, sunPreviewUntil, weatherTime;
 
     SkyState() {
         mode = sunStyle = motion = size = code = degrees = 0;
         sunrise = sunset = temperature = false;
+        temperaturePlace = temperatureSize = 0;
         previewUntil = sunPreviewUntil = weatherTime = 0;
     }
 
@@ -31,12 +33,22 @@ final class SkyState {
         sunrise = p.getBoolean(Config.SUNRISE, false);
         sunset = p.getBoolean(Config.SUNSET, false);
         temperature = p.getBoolean(Config.WEATHER_TEMP, false);
+        temperaturePlace = p.getInt(Config.TEMP_PLACE, 0);
+        temperatureSize = p.getInt(Config.TEMP_SIZE, Config.DEFAULT_TEMP_SIZE);
         previewUntil = p.getLong(Config.ABSENT_UNTIL, 0);
         sunPreviewUntil = p.getLong(Config.SUN_PREVIEW_UNTIL, 0);
         weatherTime = p.getLong(Config.WEATHER_TIME, 0);
     }
 
     float scale() { return size == 2 ? 1.6f : size == 1 ? 1.3f : 1f; }
+
+    boolean temperatureOnTop() { return temperaturePlace == 0; }
+
+    /** Text height of the temperature, as a share of the icon. */
+    float temperatureScale() { return 0.27f + 0.055f * (temperatureSize - 1); }
+
+    /** Where the temperature starts, as a share of the icon. */
+    float temperatureLeft() { return temperatureOnTop() ? 0.95f : 1.12f; }
 
     /** What to draw now, given the moon's altitude. */
     int show(long now, double moonHeight) {

@@ -6,6 +6,7 @@
 - Soleil en trois styles, animations de lever et de coucher.
 - Notifications facultatives : la lune du jour et le lever de la lune.
 - Écran À propos.
+- Température en haut à droite ou à côté de l'icône, taille réglable.
 
 ## Volana 2.3
 
