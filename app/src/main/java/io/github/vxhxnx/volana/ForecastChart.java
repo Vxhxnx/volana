@@ -39,7 +39,12 @@ final class ForecastChart extends View {
     }
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
-        setMeasuredDimension(Math.round(labels.length * COLUMN * unit), Math.round(182 * unit));
+        int width = Math.round(labels.length * COLUMN * unit);
+        // A short week spreads over the whole card.
+        if (MeasureSpec.getMode(widthSpec) == MeasureSpec.EXACTLY) {
+            width = Math.max(width, MeasureSpec.getSize(widthSpec));
+        }
+        setMeasuredDimension(width, Math.round(182 * unit));
     }
 
     private void write(Canvas canvas, String value, float x, float y, int size, int color) {
@@ -60,7 +65,7 @@ final class ForecastChart extends View {
                 max = Math.max(max, v);
             }
         }
-        float column = COLUMN * unit;
+        float column = (float) getWidth() / Math.max(1, labels.length);
         for (int i = 0; i < labels.length; i++) {
             float x = i * column + column / 2;
             write(canvas, labels[i], x, 14, 12, TEXT);
@@ -81,7 +86,7 @@ final class ForecastChart extends View {
 
     private void curve(Canvas canvas, double[] values, double min, double max, float top,
                        float end, int color, int labelShift) {
-        float column = COLUMN * unit, lastX = 0, lastY = 0;
+        float column = (float) getWidth() / Math.max(1, labels.length), lastX = 0, lastY = 0;
         boolean drawn = false;
         for (int i = 0; i < values.length; i++) {
             if (Double.isNaN(values[i])) {

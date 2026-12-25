@@ -1,6 +1,7 @@
 package io.github.vxhxnx.volana;
 
 import android.app.Activity;
+import android.app.KeyguardManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -8,7 +9,9 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.widget.FrameLayout;
@@ -60,6 +63,77 @@ public class Hook implements IXposedHookLoadPackage {
         } catch (Throwable t) {
             log("Volana: horloge introuvable: " + t);
         }
+        try {
+            hookTap(lpparam.classLoader);
+        } catch (Throwable t) {
+            log("Volana: toucher indisponible: " + t);
+        }
+    }
+
+    /**
+     * A tap on the icon opens the forecast. Touches are only watched: swiping down for the
+     * notifications works as before.
+     */
+    private void hookTap(ClassLoader loader) {
+        Class<?> bar = XposedHelpers.findClass(
+                "com.android.systemui.statusbar.phone.PhoneStatusBarView", loader);
+        XposedBridge.hookMethod(XposedHelpers.findMethodBestMatch(bar, "dispatchTouchEvent",
+                MotionEvent.class), new XC_MethodHook() {
+            private float x, y;
+            private boolean onIcon, kept;
+
+            @Override protected void afterHookedMethod(MethodHookParam param) {
+                try {
+                    // The method may be inherited from a class shared with other views.
+                    if (!bar.isInstance(param.thisObject)) return;
+                    ViewGroup view = (ViewGroup) param.thisObject;
+                    MotionEvent event = (MotionEvent) param.args[0];
+                    int action = event.getActionMasked();
+                    if (action == MotionEvent.ACTION_DOWN) {
+                        x = event.getRawX();
+                        y = event.getRawY();
+                        onIcon = onIcon(view, x);
+                        // Keep receiving the gesture if nobody else wants it.
+                        kept = onIcon && Boolean.FALSE.equals(param.getResult());
+                    }
+                    if (kept) param.setResult(true);
+                    if (!onIcon) return;
+                    float slop = ViewConfiguration.get(view.getContext()).getScaledTouchSlop();
+                    if (Math.abs(event.getRawX() - x) > slop
+                            || Math.abs(event.getRawY() - y) > slop
+                            || action == MotionEvent.ACTION_CANCEL
+                            || action == MotionEvent.ACTION_POINTER_DOWN) {
+                        onIcon = false;
+                    } else if (action == MotionEvent.ACTION_UP) {
+                        onIcon = false;
+                        if (event.getEventTime() - event.getDownTime() < 500) {
+                            open(view.getContext());
+                        }
+                    }
+                } catch (Throwable t) {
+                    log("Volana: toucher: " + t);
+                }
+            }
+        });
+    }
+
+    private static boolean onIcon(ViewGroup bar, float x) {
+        Context context = bar.getContext();
+        if (!prefs(context).getBoolean(Config.TAP, false)) return false;
+        View icon = bar.findViewWithTag(TAG);
+        if (icon == null || !icon.isShown() || icon.getWidth() == 0) return false;
+        if (context.getSystemService(KeyguardManager.class).isKeyguardLocked()) return false;
+        int[] at = new int[2];
+        icon.getLocationOnScreen(at);
+        // A bit wider than the icon, which is small.
+        float more = 8 * context.getResources().getDisplayMetrics().density;
+        return x >= at[0] - more && x <= at[0] + icon.getWidth() + more;
+    }
+
+    private static void open(Context context) {
+        context.startActivity(new Intent()
+                .setClassName("io.github.vxhxnx.volana", "io.github.vxhxnx.volana.PopupActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
     // An error here must never crash the system UI.
@@ -334,6 +408,7 @@ public class Hook implements IXposedHookLoadPackage {
                         .putInt(Config.STYLE, i.getIntExtra(Config.STYLE, 0))
                         .putInt(Config.TINT, i.getIntExtra(Config.TINT, Config.DEFAULT_TINT))
                         .putBoolean(Config.LOCK_TOP, i.getBooleanExtra(Config.LOCK_TOP, true))
+                        .putBoolean(Config.TAP, i.getBooleanExtra(Config.TAP, false))
                         .putInt(Config.SKY, i.getIntExtra(Config.SKY, Look.NATURAL))
                         .putBoolean(Config.HALO, i.getBooleanExtra(Config.HALO, false))
                         .putBoolean(Config.ANIM, i.getBooleanExtra(Config.ANIM, true))

@@ -21,7 +21,7 @@ import java.util.function.IntConsumer;
 /** Building blocks of the app screens: pages, cards, controls and the bottom bar. */
 abstract class ScreenActivity extends Activity {
     static final int HOME = 0, SKY = 1, SETTINGS = 2, BAR = 10;
-    static final int ACCENT = 0xFFB9C6EE, MUTED = 0xFFA9ACB8, BLOCK = 0xFF23252F;
+    static final int ACCENT = 0xFFB9C6EE, WHITE = 0xFFEEF0FA, MUTED = 0xFFA9ACB8, BLOCK = 0xFF23252F;
 
     SharedPreferences prefs;
     /** Where the next control goes. */
@@ -207,6 +207,7 @@ abstract class ScreenActivity extends Activity {
         TextView view = new TextView(this);
         view.setText(value);
         view.setTextSize(size);
+        view.setTextColor(WHITE);
         page.addView(view);
         return view;
     }
@@ -234,6 +235,7 @@ abstract class ScreenActivity extends Activity {
         TextView view = new TextView(this);
         view.setText(value);
         view.setTextSize(size);
+        view.setTextColor(WHITE);
         view.setPadding(0, dp(6), 0, dp(6));
         into.addView(view);
         return view;

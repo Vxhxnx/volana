@@ -219,6 +219,17 @@ public class SettingsActivity extends ScreenActivity {
                 Config.LOCK_TOP, true), Config.LOCK_TOP);
         sendOnChange(toggle(L.t("Icône des événements à côté de la lune", "Event icon next to the moon"),
                 Config.EVENTS, true), Config.EVENTS);
+        Switch tap = toggle(L.t("Toucher l'icône : voir la météo (module)",
+                "Tap the icon: show the weather (module)"), "", false);
+        tap.setChecked(prefs.getBoolean(Config.TAP, false));
+        tap.setOnCheckedChangeListener((b, checked) -> {
+            Runnable apply = () -> {
+                prefs.edit().putBoolean(Config.TAP, tap.isChecked()).apply();
+                send();
+            };
+            if (checked) allowForecast(apply, () -> tap.setChecked(false));
+            else apply.run();
+        });
 
         newScreen(LOOK, "‹  " + L.t("Apparence", "Appearance"));
         sub = page;
@@ -354,6 +365,7 @@ public class SettingsActivity extends ScreenActivity {
             TextView view = new TextView(this);
             view.setText(value);
             view.setTextSize(19);
+            view.setTextColor(WHITE);
             view.setGravity(Gravity.CENTER);
             view.setPadding(0, dp(6), 0, dp(6));
             columns.addView(view, new LinearLayout.LayoutParams(0, -2, 1));

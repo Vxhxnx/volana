@@ -222,18 +222,22 @@ final class MoonView extends View {
         } else {
             int side = shown == SkyState.WEATHER ? Math.round(height * state.scale()) : height;
             float width = side;
+            int tall = side;
             if (shown == SkyState.WEATHER && state.temperature) {
-                width = side * state.temperatureLeft()
-                        + temperature(side).measureText(state.degrees + "°");
+                Paint text = temperature(height);
+                width = side * state.temperatureLeft() + text.measureText(state.degrees + "°");
+                tall = Math.max(side, Math.round(text.getTextSize() * 0.8f));
             }
             if (beside) width += height * 0.9f;
-            setMeasuredDimension(Math.round(width), side);
+            setMeasuredDimension(Math.round(width), tall);
         }
     }
 
-    private Paint temperature(int side) {
+    /** Its size follows the moon's, not the weather icon's, and stays readable. */
+    private Paint temperature(int height) {
         Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
-        text.setTextSize(side * state.temperatureScale());
+        float smallest = 8 * getResources().getDisplayMetrics().density;
+        text.setTextSize(Math.max(smallest, height * state.temperatureScale()));
         text.setColor(color == 0 ? 0xFFFFFFFF : color);
         text.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         return text;
@@ -243,7 +247,9 @@ final class MoonView extends View {
     private void drawSky(Canvas canvas, long now) {
         float t = elapsed(motionStart, BURST);
         int height = getHeight();
-        int side = height;
+        ViewGroup.LayoutParams lp = getLayoutParams();
+        int wanted = lp != null && lp.height > 0 ? lp.height : height;
+        int side = shown == SkyState.WEATHER ? Math.round(wanted * state.scale()) : height;
         if (shown == SkyState.LINE) SkyArt.horizon(canvas, side, color);
         else if (shown == SkyState.SUN) SkyArt.sun(canvas, side, state.sunStyle, t);
         else if (shown == SkyState.LOW_SUN) SkyArt.lowSun(canvas, side, color);
@@ -251,10 +257,13 @@ final class MoonView extends View {
         else if (shown == SkyState.WEATHER) {
             SkyArt.weather(canvas, side, state.code, Sky.sunHeight(now) < 0, color, t);
             if (state.temperature) {
-                Paint text = temperature(side);
-                // Top right: the digits touch the top. Beside: centred on the icon.
-                float digits = text.getTextSize() * 0.72f;
-                float baseline = state.temperatureOnTop() ? digits + side * 0.04f
+                Paint text = temperature(wanted);
+                // Top right: the digits touch the top of what the bar really shows (a
+                // taller view is cut by its container). Beside: centred on the icon.
+                float digits = text.getTextSize() * 0.74f;
+                android.graphics.Rect seen = new android.graphics.Rect();
+                int top = getLocalVisibleRect(seen) ? Math.max(0, seen.top) : 0;
+                float baseline = state.temperatureOnTop() ? top + digits + 1
                         : (side + digits) / 2f;
                 canvas.drawText(state.degrees + "°", side * state.temperatureLeft(), baseline, text);
             }

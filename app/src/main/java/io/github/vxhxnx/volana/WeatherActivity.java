@@ -263,6 +263,7 @@ public final class WeatherActivity extends ScreenActivity {
         ForecastChart chart = new ForecastChart(this);
         HorizontalScrollView scroll = new HorizontalScrollView(this);
         scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setFillViewport(true);
         scroll.addView(chart);
         page.addView(scroll);
         TextView[] chips = new TextView[names.length];
@@ -283,10 +284,11 @@ public final class WeatherActivity extends ScreenActivity {
             chips[i] = new TextView(this);
             chips[i].setText(names[i]);
             chips[i].setTextSize(13);
-            chips[i].setPadding(dp(14), dp(8), dp(14), dp(8));
+            chips[i].setGravity(Gravity.CENTER);
+            chips[i].setPadding(0, dp(8), 0, dp(8));
             chips[i].setOnClickListener(v -> choose.accept(tab));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.rightMargin = dp(6);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+            if (i > 0) lp.leftMargin = dp(6);
             bar.addView(chips[i], lp);
         }
         choose.accept(selected);
@@ -307,26 +309,85 @@ public final class WeatherActivity extends ScreenActivity {
                 : air.getJSONObject("current").optDouble("european_aqi");
 
         LinearLayout row = tileRow();
-        tile(row, L.t("☾ Lune", "☾ Moon"), Moon.name(Moon.phase(time)),
-                L.t("Lever ", "Rise ") + clock(moon[0]) + L.t(" · coucher ", " · set ")
-                + clock(moon[1]), 18);
+        tile(row, L.t("Lune", "Moon"), Moon.name(Moon.phase(time)),
+                clock(moon[0]) + " – " + clock(moon[1]), 17, moonPicture(time));
         tile(row, L.t("Vent", "Wind"), round(now.optDouble("wind_speed_10m")) + " km/h",
-                L.t("Rafales ", "Gusts ") + round(now.optDouble("wind_gusts_10m")) + " km/h", 24);
+                L.t("Rafales ", "Gusts ") + round(now.optDouble("wind_gusts_10m")) + " km/h", 22,
+                drawing(WIND, 0, 0xFF8EA6E8));
         row = tileRow();
         tile(row, L.t("Pluie", "Rain"), Double.isNaN(rain) ? "—"
-                : String.format(L.locale(), "%.1f mm", rain), L.t("Aujourd'hui", "Today"), 24);
+                : String.format(L.locale(), "%.1f mm", rain), L.t("Aujourd'hui", "Today"), 22,
+                drawing(DROP, 0, 0xFF5FB4FF));
         tile(row, L.t("Indice UV", "UV index"), round(uv), Double.isNaN(uv) ? ""
                 : uv < 3 ? L.t("Faible", "Low") : uv < 6 ? L.t("Modéré", "Moderate")
                 : uv < 8 ? L.t("Fort", "High") : uv < 11 ? L.t("Très fort", "Very high")
-                : L.t("Extrême", "Extreme"), 24);
+                : L.t("Extrême", "Extreme"), 22, drawing(RING, uv / 11, 0xFFFF9F43));
         row = tileRow();
-        tile(row, L.t("Humidité", "Humidity"),
-                round(now.optDouble("relative_humidity_2m")) + " %",
-                L.t("Maintenant", "Now"), 24);
+        double humidity = now.optDouble("relative_humidity_2m");
+        tile(row, L.t("Humidité", "Humidity"), round(humidity) + " %",
+                L.t("Maintenant", "Now"), 22, drawing(RING, humidity / 100, 0xFF5FB4FF));
         tile(row, L.t("Qualité de l'air", "Air quality"), round(quality), Double.isNaN(quality)
                 ? "" : quality <= 20 ? L.t("Bonne", "Good") : quality <= 40
                 ? L.t("Correcte", "Fair") : quality <= 60 ? L.t("Moyenne", "Moderate")
-                : quality <= 80 ? L.t("Mauvaise", "Poor") : L.t("Très mauvaise", "Very poor"), 24);
+                : quality <= 80 ? L.t("Mauvaise", "Poor") : L.t("Très mauvaise", "Very poor"), 22,
+                drawing(RING, quality / 100, 0xFFFFC13D));
+    }
+
+    private static final int WIND = 0, DROP = 1, RING = 2;
+
+    private View moonPicture(long time) {
+        android.widget.ImageView view = new android.widget.ImageView(this);
+        try {
+            view.setImageBitmap(MoonRender.render(MoonView.loadTexture(this), dp(42),
+                    Moon.phase(time), Sky.south(),
+                    prefs.getInt(Config.TINT, Config.DEFAULT_TINT), MoonPixels.BRIGHT, false));
+        } catch (java.io.IOException e) {
+            // The tile stays readable without its picture.
+        }
+        return view;
+    }
+
+    /** Wind lines, a drop, or a ring filled up to part (0 to 1). */
+    private View drawing(int kind, double part, int color) {
+        return new View(this) {
+            @Override protected void onDraw(Canvas canvas) {
+                android.graphics.Paint paint = new android.graphics.Paint(
+                        android.graphics.Paint.ANTI_ALIAS_FLAG);
+                paint.setColor(color);
+                paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                canvas.scale(getWidth() / 54f, getWidth() / 54f);
+                android.graphics.Path path = new android.graphics.Path();
+                if (kind == DROP) {
+                    path.moveTo(27, 6);
+                    path.cubicTo(35, 19, 42, 27, 42, 35);
+                    path.cubicTo(42, 55, 12, 55, 12, 35);
+                    path.cubicTo(12, 27, 19, 19, 27, 6);
+                    canvas.drawPath(path, paint);
+                    return;
+                }
+                paint.setStyle(android.graphics.Paint.Style.STROKE);
+                if (kind == WIND) {
+                    paint.setStrokeWidth(4);
+                    path.moveTo(6, 20);
+                    path.lineTo(32, 20);
+                    path.arcTo(25, 6, 39, 20, 90, -270, false);
+                    path.moveTo(6, 29);
+                    path.lineTo(42, 29);
+                    path.arcTo(35, 29, 49, 43, 270, 270, false);
+                    path.moveTo(6, 38);
+                    path.lineTo(22, 38);
+                    canvas.drawPath(path, paint);
+                    return;
+                }
+                paint.setStrokeWidth(7);
+                paint.setColor(0xFF353845);
+                canvas.drawCircle(27, 27, 21, paint);
+                if (Double.isNaN(part)) return;
+                paint.setColor(color);
+                canvas.drawArc(6, 6, 48, 48, -90,
+                        (float) (360 * Math.max(0, Math.min(1, part))), false, paint);
+            }
+        };
     }
 
     private LinearLayout tileRow() {
@@ -338,17 +399,22 @@ public final class WeatherActivity extends ScreenActivity {
         return row;
     }
 
-    private void tile(LinearLayout row, String title, String value, String detail, int size) {
+    private void tile(LinearLayout row, String title, String value, String detail, int size,
+                      View picture) {
         LinearLayout tile = new LinearLayout(this);
-        tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setPadding(dp(14), dp(12), dp(14), dp(12));
+        tile.setGravity(Gravity.CENTER_VERTICAL);
+        tile.setPadding(dp(14), dp(10), dp(12), dp(10));
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(BLOCK);
         shape.setCornerRadius(dp(22));
         tile.setBackground(shape);
-        line(tile, title, 12).setTextColor(ACCENT);
-        line(tile, value, size).setPadding(0, 0, 0, 0);
-        line(tile, detail, 11).setTextColor(MUTED);
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        line(words, title, 12).setTextColor(ACCENT);
+        line(words, value, size).setPadding(0, 0, 0, 0);
+        line(words, detail, 11).setTextColor(MUTED);
+        tile.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
+        tile.addView(picture, new LinearLayout.LayoutParams(dp(42), dp(42)));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1);
         if (row.getChildCount() > 0) lp.leftMargin = dp(8);
         row.addView(tile, lp);

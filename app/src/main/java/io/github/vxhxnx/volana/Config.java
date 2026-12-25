@@ -54,6 +54,7 @@ final class Config {
     static final int DEFAULT_SIZE = 12;
     static final int DEFAULT_TINT = 1;
     static final String EVENTS = "events";           // icon next to the moon
+    static final String TAP = "tap_popup";         // tap on the status bar icon
     static final String NOTICE = "notice";           // moon as a notification (no root)
     static final String ENGLISH = "english";
     static final String COMET_UNTIL = "comet_until"; // comet icon until this time
@@ -94,6 +95,7 @@ final class Config {
                 .putExtra(WEATHER_DEG, p.getInt(WEATHER_DEG, 0))
                 .putExtra(WEATHER_TIME, p.getLong(WEATHER_TIME, 0))
                 .putExtra(LOCK_TOP, p.getBoolean(LOCK_TOP, true))
+                .putExtra(TAP, p.getBoolean(TAP, false))
                 .putExtra(EVENTS, p.getBoolean(EVENTS, true))
                 .putExtra(COMET_UNTIL, p.getBoolean(COMETS_ON, false) ? p.getLong(COMET_UNTIL, 0) : 0);
         if (Place.chosen(p)) {

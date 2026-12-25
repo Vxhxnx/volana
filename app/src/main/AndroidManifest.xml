@@ -25,6 +25,10 @@
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
         <activity android:name=".WeatherActivity" android:exported="false" />
+        <!-- Opened by the module from the status bar, so it has to be exported. -->
+        <activity android:name=".PopupActivity" android:exported="true" android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" />
         <receiver android:name=".Notice" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
