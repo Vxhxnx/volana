@@ -1,5 +1,6 @@
 package io.github.vxhxnx.volana;
 
+import android.app.KeyguardManager;
 import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -15,11 +16,21 @@ import org.json.JSONObject;
 public final class PopupActivity extends ScreenActivity {
     private static final String BY_DAY = "popup_by_day";
 
+    private boolean locked, unlocking;
+
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         prefs = getSharedPreferences(Config.PREFS, MODE_PRIVATE);
         L.en = prefs.getBoolean(Config.ENGLISH, false);
         Place.load(prefs);
+        locked = getSystemService(KeyguardManager.class).isKeyguardLocked();
+        if (locked) {
+            if (!prefs.getBoolean(Config.TAP_LOCK, false)) {
+                finish();
+                return;
+            }
+            setShowWhenLocked(true);
+        }
         render();
         boolean allowed = allowed();
         boolean old = System.currentTimeMillis()
@@ -83,10 +94,35 @@ public final class PopupActivity extends ScreenActivity {
             note(L.t("Pas encore de prévisions.", "No forecast yet."));
         }
         button(page, L.t("Tout voir", "See everything"), () -> {
-            startActivity(new Intent(this, WeatherActivity.class));
-            finish();
+            KeyguardManager keyguard = getSystemService(KeyguardManager.class);
+            if (!keyguard.isKeyguardLocked()) {
+                openAll();
+                return;
+            }
+            // The whole screen only opens once the phone is unlocked.
+            unlocking = true;
+            keyguard.requestDismissKeyguard(this, new KeyguardManager.KeyguardDismissCallback() {
+                @Override public void onDismissSucceeded() {
+                    openAll();
+                }
+
+                @Override public void onDismissCancelled() {
+                    unlocking = false;
+                }
+            });
         });
         setContentView(page);
+    }
+
+    private void openAll() {
+        startActivity(new Intent(this, WeatherActivity.class));
+        finish();
+    }
+
+    /** Opened over the lock screen, it does not stay once the screen is left. */
+    @Override protected void onStop() {
+        super.onStop();
+        if (locked && !unlocking) finish();
     }
 
     /** False without a stored forecast for this place. */
@@ -125,6 +161,7 @@ public final class PopupActivity extends ScreenActivity {
                 if (byDay) low[i] = Forecast.value(series, "temperature_2m_min", at);
             }
             chart.set(labels, codes, nights, high, low, "°", rain);
+            chart.mark(0, byDay ? L.t("Auj.", "Today") : L.t("Maint.", "Now"));
             return true;
         } catch (JSONException e) {
             return false;

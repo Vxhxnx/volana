@@ -35,7 +35,7 @@ final class Config {
     static final String SUNRISE = "sunrise";   // animation around sunrise
     static final String SUNSET = "sunset";
     static final String SUN_PREVIEW_UNTIL = "sun_preview_until";
-    static final String WEATHER_EVERY = "weather_every"; // 0 = 30 minutes, 1 = one hour
+    static final String WEATHER_EVERY = "weather_every"; // 0 = 30 minutes, 1 = one hour, 2 = 15 minutes
     static final String WEATHER_TEMP = "weather_temp";
     static final String WEATHER_SIZE = "weather_size";   // 0, 1, 2
     static final String TEMP_PLACE = "temp_place";       // 0 = top right, 1 = beside
@@ -55,6 +55,10 @@ final class Config {
     static final int DEFAULT_TINT = 1;
     static final String EVENTS = "events";           // icon next to the moon
     static final String TAP = "tap_popup";         // tap on the status bar icon
+    static final String TAP_LOCK = "tap_lock";   // the tap also works on the lock screen
+    static final String FORECAST_WANTED = "forecast_wanted"; // widgets or notification
+    static final String SUN_PREVIEW_SET = "sun_preview_set"; // the preview shows the sunset
+    static final String STALE = "io.github.vxhxnx.volana.STALE"; // screen on, old weather
     static final String NOTICE = "notice";           // moon as a notification (no root)
     static final String ENGLISH = "english";
     static final String COMET_UNTIL = "comet_until"; // comet icon until this time
@@ -96,6 +100,9 @@ final class Config {
                 .putExtra(WEATHER_TIME, p.getLong(WEATHER_TIME, 0))
                 .putExtra(LOCK_TOP, p.getBoolean(LOCK_TOP, true))
                 .putExtra(TAP, p.getBoolean(TAP, false))
+                .putExtra(TAP_LOCK, p.getBoolean(TAP_LOCK, false))
+                .putExtra(FORECAST_WANTED, Forecast.wanted(context))
+                .putExtra(SUN_PREVIEW_SET, p.getBoolean(SUN_PREVIEW_SET, false))
                 .putExtra(EVENTS, p.getBoolean(EVENTS, true))
                 .putExtra(COMET_UNTIL, p.getBoolean(COMETS_ON, false) ? p.getLong(COMET_UNTIL, 0) : 0);
         if (Place.chosen(p)) {

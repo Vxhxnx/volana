@@ -255,7 +255,8 @@ final class MoonView extends View {
         else if (shown == SkyState.LOW_SUN) SkyArt.lowSun(canvas, side, color);
         else if (shown == SkyState.STARS) SkyArt.stars(canvas, side, color, t);
         else if (shown == SkyState.WEATHER) {
-            SkyArt.weather(canvas, side, state.code, Sky.sunHeight(now) < 0, color, t);
+            SkyArt.weather(canvas, side, state.code, Sky.sunHeight(now) < 0, color, t,
+                    state.sunStyle);
             if (state.temperature) {
                 Paint text = temperature(wanted);
                 // Top right: the digits touch the top of what the bar really shows (a

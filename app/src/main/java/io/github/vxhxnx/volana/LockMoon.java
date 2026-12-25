@@ -27,6 +27,12 @@ final class LockMoon implements ViewTreeObserver.OnPreDrawListener {
         return current != null;
     }
 
+    /** The lock screen moon, if it is visible. */
+    static View shown() {
+        return current != null && current.moon.isShown() && current.header.getAlpha() > 0.1f
+                && current.moon.getWidth() > 0 ? current.moon : null;
+    }
+
     /** Replaces the previous installation; also called when the settings change. */
     static void install(FrameLayout window, MoonView moon, int size) {
         if (current != null) current.remove();

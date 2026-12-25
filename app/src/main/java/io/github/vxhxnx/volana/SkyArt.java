@@ -186,12 +186,13 @@ final class SkyArt {
     }
 
     /** code: WMO weather code (Open-Meteo). */
-    static void weather(Canvas canvas, float side, int code, boolean night, int color, float t) {
+    static void weather(Canvas canvas, float side, int code, boolean night, int color, float t,
+                        int sunStyle) {
         boolean lightBar = ((color >> 16 & 255) * 3 + (color >> 8 & 255) * 6 + (color & 255)) < 1280;
         float drift = t < 0 ? 0 : (float) Math.sin(2 * Math.PI * t / 2.5f);
         if (code == 0) {
             if (night) stars(canvas, side, color, t);
-            else sun(canvas, side, 0, t);
+            else sun(canvas, side, sunStyle, t);
             return;
         }
         begin(canvas, side);

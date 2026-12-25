@@ -11,12 +11,14 @@ final class SkyState {
     /** Older weather than this is not shown: the horizon line replaces it. */
     private static final long STALE = 3 * 3600000L;
 
+    final boolean previewSet;
     final int mode, sunStyle, motion, size, code, degrees;
     final boolean sunrise, sunset, temperature;
     final int temperaturePlace, temperatureSize;
     final long previewUntil, sunPreviewUntil, weatherTime;
 
     SkyState() {
+        previewSet = false;
         mode = sunStyle = motion = size = code = degrees = 0;
         sunrise = sunset = temperature = false;
         temperaturePlace = temperatureSize = 0;
@@ -25,6 +27,7 @@ final class SkyState {
 
     SkyState(SharedPreferences p) {
         mode = p.getInt(Config.ABSENT, MODE_MOON);
+        previewSet = p.getBoolean(Config.SUN_PREVIEW_SET, false);
         sunStyle = p.getInt(Config.SUN_STYLE, 0);
         motion = p.getInt(Config.MOTION, 1);
         size = p.getInt(Config.WEATHER_SIZE, 0);
@@ -62,7 +65,7 @@ final class SkyState {
 
     /** TRUE around sunrise, FALSE around sunset (if chosen), otherwise null. */
     Boolean sunEvent(long now) {
-        if (now < sunPreviewUntil) return Boolean.TRUE;
+        if (now < sunPreviewUntil) return !previewSet;
         if (!sunrise && !sunset) return null;
         double before = Sky.sunHeight(now - 900000L), after = Sky.sunHeight(now + 900000L);
         if (sunrise && before < 0 && after >= 0) return Boolean.TRUE;

@@ -43,6 +43,8 @@ public class SettingsActivity extends ScreenActivity {
         Place.load(prefs);
         frame = new android.widget.FrameLayout(this);
         screens.clear();
+        rules.clear();
+        outer.clear();
 
         long now = System.currentTimeMillis();
         double p = Moon.phase(now);
@@ -152,7 +154,9 @@ public class SettingsActivity extends ScreenActivity {
         note(L.t("Envoie à cobs.si votre position arrondie au degré, une fois par jour.",
                 "Sends your location, rounded to the degree, to cobs.si once a day."));
         cometText = text("", 15);
+        begin(null, () -> prefs.getBoolean(Config.COMETS_ON, false));
         button(page, L.t("Actualiser les comètes", "Refresh comets"), this::fetchComets);
+        end();
         showComets();
         comets.setOnCheckedChangeListener((b, checked) -> {
             prefs.edit().putBoolean(Config.COMETS_ON, checked).apply();
@@ -230,6 +234,23 @@ public class SettingsActivity extends ScreenActivity {
             if (checked) allowForecast(apply, () -> tap.setChecked(false));
             else apply.run();
         });
+        begin(L.t("Demande « Toucher l'icône » et « Lune en haut de l'écran verrouillé ».",
+                "Needs “Tap the icon” and “Moon at the top of the lock screen”."),
+                () -> module() && prefs.getBoolean(Config.TAP, false)
+                        && prefs.getBoolean(Config.LOCK_TOP, true));
+        sendOnChange(toggle(L.t("Aussi sur l'écran verrouillé",
+                "Also on the lock screen"), Config.TAP_LOCK, false), Config.TAP_LOCK);
+        end();
+        page = sub;
+        group(L.t("Lever et coucher du soleil", "Sunrise and sunset"), BLOCK, 18);
+        look(L.t("Animation au lever", "Sunrise animation"), Config.SUNRISE, false);
+        look(L.t("Animation au coucher", "Sunset animation"), Config.SUNSET, false);
+        note(L.t("Quelques secondes à l'allumage de l'écran, dans le quart d'heure autour.",
+                "A few seconds when the screen turns on, within a quarter of an hour."));
+        button(page, L.t("Aperçu du lever", "Sunrise preview"), () -> previewSun(false));
+        button(page, L.t("Aperçu du coucher", "Sunset preview"), () -> previewSun(true));
+        wholeScreen(sub, L.t("Module non actif : ces réglages demandent le module (root).",
+                "Module not active: these settings need the module (root)."), this::module);
 
         newScreen(LOOK, "‹  " + L.t("Apparence", "Appearance"));
         sub = page;
@@ -252,10 +273,17 @@ public class SettingsActivity extends ScreenActivity {
         page = sub;
         group(L.t("Effets", "Effects"), BLOCK, 18);
         look(L.t("Animations (la nuit)", "Animations (at night)"), Config.ANIM, true);
+        begin(L.t("Demande les animations.", "Needs the animations."),
+                () -> prefs.getBoolean(Config.ANIM, true));
         look(L.t("Petites étoiles", "Tiny stars"), Config.SPARKS, true);
+        end();
+        begin(L.t("Demande les animations et les petites étoiles.",
+                "Needs the animations and the tiny stars."),
+                () -> prefs.getBoolean(Config.ANIM, true) && prefs.getBoolean(Config.SPARKS, true));
         note(L.t("Taille des petites étoiles", "Tiny star size"));
         radios(new String[]{L.t("Très petites", "Very small"), L.t("Petites", "Small"),
                 L.t("Moyennes", "Medium")}, Config.SPARK_SIZE, 0);
+        end();
         look("Halo", Config.HALO, false);
         note(L.t("Le jour, rien ne bouge. Dans la barre d'état, quelques secondes à l'allumage de l'écran.",
                 "Nothing moves by day. In the status bar, a few seconds when the screen turns on."));
@@ -336,6 +364,9 @@ public class SettingsActivity extends ScreenActivity {
         root.addView(frame, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(navigation(), new LinearLayout.LayoutParams(-1, -2));
         setContentView(root);
+        prefs.registerOnSharedPreferenceChangeListener(changed);
+        Forecast.prefs(this).registerOnSharedPreferenceChangeListener(changed);
+        applyRules();
         show(state == null ? HOME : state.getInt("screen", HOME));
 
         Widgets.update(this);
@@ -385,6 +416,7 @@ public class SettingsActivity extends ScreenActivity {
         Switch daily = toggle(L.t("La lune du jour", "Moon of the day"), Config.DAILY, false);
         note(L.t("Une notification par jour, qu'on peut effacer. Elle peut avoir un peu de retard.",
                 "One notification a day, can be swiped away. It may be a little late."));
+        begin(null, () -> prefs.getBoolean(Config.DAILY, false));
         Button[] time = new Button[1];
         time[0] = pill(dailyTime(), () -> new android.app.TimePickerDialog(this, (picker, h, m) -> {
             prefs.edit().putInt(Config.DAILY_HOUR, h).putInt(Config.DAILY_MINUTE, m).apply();
@@ -392,6 +424,7 @@ public class SettingsActivity extends ScreenActivity {
             startDaily(prefs.getBoolean(Config.DAILY, false));
         }, prefs.getInt(Config.DAILY_HOUR, 18), prefs.getInt(Config.DAILY_MINUTE, 0), true).show());
         page.addView(time[0], new LinearLayout.LayoutParams(-1, dp(46)));
+        end();
         notifying(daily, this::startDaily);
 
         page = sub;
@@ -473,8 +506,7 @@ public class SettingsActivity extends ScreenActivity {
     private void setForecast(String key, boolean on) {
         Forecast.prefs(this).edit().putBoolean(key, on).apply();
         FetchJob.scheduleWeather(this);
-        Widgets.update(this);
-        Notice.update(this);
+        send();
         if (on) new Thread(() -> Forecast.refresh(getApplicationContext())).start();
     }
 
@@ -523,62 +555,69 @@ public class SettingsActivity extends ScreenActivity {
                 "With the module (root): status bar and lock screen. "
                 + "The app and the widgets always show the moon."));
         group(L.t("Quand la lune n'est pas dans le ciel", "When the moon is not up"), BLOCK, 18);
+        begin(L.t("Module non actif : ce choix demande le module (root).",
+                "Module not active: this choice needs the module (root)."), this::module);
         RadioGroup modes = choices(new String[]{L.t("La garder visible", "Keep it visible"),
                 L.t("Ne rien afficher", "Show nothing"),
                 L.t("Un trait d'horizon", "A horizon line"),
                 L.t("Ciel vivant : soleil ou étoiles", "Living sky: sun or stars"),
                 L.t("La météo (Internet)", "The weather (Internet)")},
                 prefs.getInt(Config.ABSENT, 0));
+        end();
+        begin(L.t("Choisissez autre chose que « La garder visible ».",
+                "Choose something else than “Keep it visible”."),
+                () -> module() && prefs.getInt(Config.ABSENT, 0) != SkyState.MODE_MOON);
         button(page, L.t("Aperçu « lune absente » (30 s)", "“Moon not up” preview (30 s)"), () -> {
-            if (prefs.getInt(Config.ABSENT, 0) == SkyState.MODE_MOON) {
-                toast(L.t("Choisissez d'abord autre chose que « La garder visible ».",
-                        "First choose something else than “Keep it visible”."));
-                return;
-            }
             prefs.edit().putLong(Config.ABSENT_UNTIL, System.currentTimeMillis() + 30000).apply();
             send();
             toast(L.t("Regardez la barre d'état pendant 30 secondes.",
                     "Look at the status bar for 30 seconds."));
         });
+        end();
 
         page = sub;
         group(L.t("Météo", "Weather"), BLOCK, 18);
-        View weatherBlock = page;
-        View weatherTitle = ((LinearLayout) sub).getChildAt(sub.indexOfChild(page) - 1);
+        begin(L.t("Aucune météo n'est affichée.", "No weather is shown anywhere."),
+                () -> weatherInBar() || Forecast.wanted(this));
         note(L.t("Actualiser toutes les :", "Refresh every:"));
-        RadioGroup every = choices(new String[]{L.t("30 minutes", "30 minutes"),
-                L.t("1 heure", "1 hour")}, prefs.getInt(Config.WEATHER_EVERY, 0));
+        int[] values = {2, 0, 1};
+        int saved = prefs.getInt(Config.WEATHER_EVERY, 0);
+        RadioGroup every = choices(new String[]{L.t("15 minutes", "15 minutes"),
+                L.t("30 minutes", "30 minutes"), L.t("1 heure", "1 hour")},
+                saved == 2 ? 0 : saved == 1 ? 2 : 1);
         every.setOnCheckedChangeListener((g, id) -> {
-            prefs.edit().putInt(Config.WEATHER_EVERY, id - 100).apply();
+            prefs.edit().putInt(Config.WEATHER_EVERY, values[id - 100]).apply();
             FetchJob.scheduleWeather(this);
         });
+        note(L.t("Avec le module, aussi à l'allumage de l'écran si la météo date de plus de "
+                + "15 minutes.", "With the module, also when the screen turns on if the weather is "
+                + "more than 15 minutes old."));
+        weatherText = text("", 14);
+        button(page, L.t("Actualiser la météo", "Refresh the weather"), this::fetchWeather);
+        end();
+        begin(L.t("Ci-dessous : seulement avec « La météo » dans la barre d'état.",
+                "Below: only with “The weather” in the status bar."), this::weatherInBar);
         look(L.t("Afficher la température", "Show the temperature"), Config.WEATHER_TEMP, false);
+        begin(L.t("Activez la température.", "Turn the temperature on."),
+                () -> weatherInBar() && prefs.getBoolean(Config.WEATHER_TEMP, false));
         radios(new String[]{L.t("En haut à droite", "Top right"), L.t("À côté", "Beside")},
                 Config.TEMP_PLACE, 0);
         slider(L.t("Taille de la température (1 = minuscule)", "Temperature size (1 = tiny)"), 1, 10,
                 prefs.getInt(Config.TEMP_SIZE, Config.DEFAULT_TEMP_SIZE),
                 v -> save(Config.TEMP_SIZE, v));
+        end();
         note(L.t("Taille de l'icône :", "Icon size:"));
         radios(new String[]{L.t("Petite", "Small"), L.t("Moyenne", "Medium"),
                 L.t("Grande", "Large")}, Config.WEATHER_SIZE, 0);
-        weatherText = text("", 14);
-        button(page, L.t("Actualiser la météo", "Refresh the weather"), this::fetchWeather);
+        end();
         note("Weather data by Open-Meteo.com (CC BY 4.0)");
         showWeather();
-        Runnable visibility = () -> {
-            int wanted = prefs.getInt(Config.ABSENT, 0) == SkyState.MODE_WEATHER
-                    ? View.VISIBLE : View.GONE;
-            weatherBlock.setVisibility(wanted);
-            weatherTitle.setVisibility(wanted);
-        };
-        visibility.run();
 
         modes.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
             private void choose(int mode) {
                 prefs.edit().putInt(Config.ABSENT, mode).apply();
                 send();
                 FetchJob.scheduleWeather(SettingsActivity.this);
-                visibility.run();
                 if (mode == SkyState.MODE_WEATHER) fetchWeather();
             }
 
@@ -606,31 +645,116 @@ public class SettingsActivity extends ScreenActivity {
         });
 
         page = sub;
+        begin(L.t("Seulement avec le ciel vivant ou la météo.",
+                "Only with the living sky or the weather."), () -> module()
+                && (prefs.getInt(Config.ABSENT, 0) == SkyState.MODE_SKY || weatherInBar()));
         group(L.t("Style du soleil", "Sun style"), BLOCK, 18);
         radios(new String[]{L.t("A. Rayons qui tournent", "A. Turning rays"),
                 L.t("B. Halo qui respire", "B. Breathing halo"),
                 L.t("C. Rayons qui scintillent", "C. Twinkling rays")}, Config.SUN_STYLE, 0);
-        page = sub;
+        page = (LinearLayout) page.getParent();
         group(L.t("Animer le soleil et la météo", "Animate the sun and the weather"), BLOCK, 18);
         radios(new String[]{L.t("Jamais", "Never"),
                 L.t("À l'allumage de l'écran", "When the screen turns on"),
                 L.t("Toutes les minutes (écran allumé)", "Every minute (screen on)")},
                 Config.MOTION, 1);
-        page = sub;
-        group(L.t("Lever et coucher du soleil", "Sunrise and sunset"), BLOCK, 18);
-        look(L.t("Animation au lever", "Sunrise animation"), Config.SUNRISE, false);
-        look(L.t("Animation au coucher", "Sunset animation"), Config.SUNSET, false);
-        note(L.t("Quelques secondes à l'allumage de l'écran, dans le quart d'heure autour.",
-                "A few seconds when the screen turns on, within a quarter of an hour."));
-        button(page, L.t("Aperçu du lever", "Sunrise preview"), () -> {
-            prefs.edit().putLong(Config.SUN_PREVIEW_UNTIL,
-                    System.currentTimeMillis() + 3000).apply();
-            send();
-        });
+        end();
+    }
+
+    private void previewSun(boolean set) {
+        prefs.edit().putBoolean(Config.SUN_PREVIEW_SET, set)
+                .putLong(Config.SUN_PREVIEW_UNTIL, System.currentTimeMillis() + 3000).apply();
+        send();
+    }
+
+    /** A part of a screen that is greyed out while it has no effect. */
+    private static final class Rule {
+        View target;
+        TextView why;
+        java.util.function.BooleanSupplier ok;
+    }
+
+    private final java.util.List<Rule> rules = new java.util.ArrayList<>();
+    private final java.util.ArrayDeque<LinearLayout> outer = new java.util.ArrayDeque<>();
+    private boolean moduleKnown;
+    // Kept in a field: the preferences only hold their listeners weakly.
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener changed =
+            (p, key) -> runOnUiThread(() -> {
+                applyRules();
+                if (weatherText != null) showWeather();
+            });
+
+    /** False only once the module has not answered. */
+    private boolean module() {
+        return moduleActive || !moduleKnown;
+    }
+
+    private boolean weatherInBar() {
+        return module() && prefs.getInt(Config.ABSENT, 0) == SkyState.MODE_WEATHER;
+    }
+
+    private Rule rule(View target, String reason, java.util.function.BooleanSupplier ok) {
+        Rule rule = new Rule();
+        rule.target = target;
+        rule.ok = ok;
+        if (reason != null) {
+            rule.why = new TextView(this);
+            rule.why.setText(reason);
+            rule.why.setTextSize(12);
+            rule.why.setTextColor(0xFFFFD68C);
+            rule.why.setPadding(dp(4), dp(8), dp(4), 0);
+        }
+        rules.add(rule);
+        return rule;
+    }
+
+    /** What is added until end() depends on the condition. */
+    private void begin(String reason, java.util.function.BooleanSupplier ok) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        Rule rule = rule(box, reason, ok);
+        if (rule.why != null) page.addView(rule.why);
+        page.addView(box);
+        outer.push(page);
+        page = box;
+    }
+
+    private void end() {
+        page = outer.pop();
+    }
+
+    /** The whole screen but its title. */
+    private void wholeScreen(LinearLayout screenPage, String reason,
+                             java.util.function.BooleanSupplier ok) {
+        for (int i = 1; i < screenPage.getChildCount(); i++) {
+            Rule rule = rule(screenPage.getChildAt(i), null, ok);
+            // Before the rules of its parts, which are applied after.
+            rules.remove(rule);
+            rules.add(0, rule);
+        }
+        Rule banner = rule(new View(this), reason, ok);
+        screenPage.addView(banner.why, 1);
+    }
+
+    private void applyRules() {
+        for (Rule rule : rules) {
+            boolean ok = rule.ok.getAsBoolean();
+            enable(rule.target, ok);
+            rule.target.setAlpha(ok ? 1f : 0.4f);
+            if (rule.why != null) rule.why.setVisibility(ok ? View.GONE : View.VISIBLE);
+        }
+    }
+
+    private static void enable(View view, boolean on) {
+        view.setEnabled(on);
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) enable(group.getChildAt(i), on);
+        }
     }
 
     private void fetchWeather() {
-        if (prefs.getInt(Config.ABSENT, 0) != SkyState.MODE_WEATHER) return;
+        if (!weatherInBar() && !Forecast.wanted(this)) return;
         weatherText.setText(L.t("Recherche de la météo…", "Getting the weather…"));
         new Thread(() -> {
             Weather.fetch(getApplicationContext());
@@ -736,6 +860,8 @@ public class SettingsActivity extends ScreenActivity {
     @Override protected void onResume() {
         super.onResume();
         checkModule();
+        applyRules();
+        if (weatherText != null) showWeather();
     }
 
     /** Warning hidden as long as the module answers. */
@@ -778,6 +904,8 @@ public class SettingsActivity extends ScreenActivity {
                 null, new android.content.BroadcastReceiver() {
                     @Override public void onReceive(android.content.Context c, android.content.Intent i) {
                         moduleActive = getResultCode() == RESULT_OK;
+                        moduleKnown = true;
+                        applyRules();
                         showWarning();
                     }
                 }, null, RESULT_CANCELED, null, null);

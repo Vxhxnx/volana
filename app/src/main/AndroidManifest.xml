@@ -37,6 +37,8 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- Sent by the module when the screen turns on. -->
+        <receiver android:name=".Stale" android:exported="true" />
         <service android:name=".FetchJob" android:exported="true"
             android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".Widgets$Small" android:label="Volana 2×2" android:exported="true">

@@ -1,3 +1,13 @@
+## Volana 2.4.1
+
+- With the module: the weather window can also open from the lock screen (off by default).
+- Settings that have no effect are greyed out, with the reason.
+- One single weather for the status bar, the window, the widgets and the notification.
+- Weather refresh every 15 minutes, 30 minutes or hour, and when the screen turns on.
+- "Now" and "Today" marked in the forecasts.
+- The chosen sun style also applies to clear weather.
+- Sunrise and sunset settings moved to Status bar, with a sunset preview.
+
 ## Volana 2.4
 
 - New interface: Home, Sky and Settings.

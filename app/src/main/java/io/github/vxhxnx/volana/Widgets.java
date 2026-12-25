@@ -84,6 +84,7 @@ public final class Widgets {
         boolean w = weather != null;
         int size = kind == 0 ? (w ? 224 : 250) : kind == 1 ? (w ? 280 : 300) : (w ? 140 : 144);
         int style = p.getInt(Config.STYLE, 0);
+        int sun = p.getInt(Config.SUN_STYLE, 0);
         Bitmap moon = MoonRender.render(MoonView.loadTexture(context), size, red ? 0.5 : phase,
                 Sky.south(), p.getInt(Config.TINT, Config.DEFAULT_TINT),
                 style > 0 ? style : MoonPixels.BRIGHT, red);
@@ -123,7 +124,7 @@ public final class Widgets {
             text(canvas, paint, percent, width / 2f, w ? 356 : 392, w ? 26 : 30, GREY, false,
                     width - 30);
             if (w) {
-                drawing(canvas, weather, 138, 362, 76);
+                drawing(canvas, weather, 138, 362, 76, sun);
                 paint.setTextAlign(Paint.Align.LEFT);
                 text(canvas, paint, weather.temperature + "°", 224, 415, 42, WHITE, true, 190);
             }
@@ -139,7 +140,7 @@ public final class Widgets {
             if (w) {
                 paint.setColor(0xFF2A2F45);
                 canvas.drawRect(370, 268, 920, 271, paint);
-                drawing(canvas, weather, 362, 282, 116);
+                drawing(canvas, weather, 362, 282, 116, sun);
                 text(canvas, paint, weather.temperature + "°", 490, 360, 62, WHITE, true, 130);
                 text(canvas, paint, L.t("Jour ", "Day ") + weather.high + "° · "
                         + L.t("Nuit ", "Night ") + weather.low + "°", 630, 334, 30, GREY, false,
@@ -161,7 +162,7 @@ public final class Widgets {
             text(canvas, paint, L.t("Lever ", "Rise ") + rise + L.t("  ·  Coucher ", "  ·  Set ") + set,
                     214, 148, 32, GREY, false, w ? 500 : 640);
             if (w) {
-                drawing(canvas, weather, 736, 50, 100);
+                drawing(canvas, weather, 736, 50, 100, sun);
                 text(canvas, paint, weather.temperature + "°", 846, 120, 48, WHITE, true, 104);
                 if (event != Events.NONE) {
                     EventIcons.draw(canvas, paint, event, width - 64, 8, 40);
@@ -174,10 +175,10 @@ public final class Widgets {
     }
 
     private static void drawing(Canvas canvas, Forecast.Now weather, float x, float y,
-                                float side) {
+                                float side, int sun) {
         canvas.save();
         canvas.translate(x, y);
-        SkyArt.weather(canvas, side, weather.code, weather.night, 0xFFFFFFFF, -1);
+        SkyArt.weather(canvas, side, weather.code, weather.night, 0xFFFFFFFF, -1, sun);
         canvas.restore();
     }
 

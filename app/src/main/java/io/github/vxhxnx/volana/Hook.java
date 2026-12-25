@@ -36,11 +36,12 @@ public class Hook implements IXposedHookLoadPackage {
     private boolean described;
     private Bitmap texture;
     private FrameLayout lockWindow;
+    private boolean lockTapHooked;
 
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
         if (!SYSTEMUI.equals(lpparam.packageName)) return;
-        log("Volana 2.4: chargé dans System UI");
+        log("Volana 2.4.1: chargé dans System UI");
         try {
             XposedHelpers.findAndHookMethod(
                     "com.android.systemui.statusbar.policy.Clock", lpparam.classLoader,
@@ -115,6 +116,68 @@ public class Hook implements IXposedHookLoadPackage {
                 }
             }
         });
+    }
+
+    /**
+     * The same tap on the lock screen, whose touches go to the shade window. Nothing is
+     * changed there: the gesture is only watched.
+     */
+    private void hookLockTap(Class<?> window) {
+        if (lockTapHooked) return;
+        lockTapHooked = true;
+        try {
+            XposedBridge.hookMethod(XposedHelpers.findMethodBestMatch(window, "dispatchTouchEvent",
+                    MotionEvent.class), new XC_MethodHook() {
+                private float x, y;
+                private boolean onMoon;
+
+                @Override protected void afterHookedMethod(MethodHookParam param) {
+                    try {
+                        if (param.thisObject != lockWindow) return;
+                        MotionEvent event = (MotionEvent) param.args[0];
+                        int action = event.getActionMasked();
+                        if (action == MotionEvent.ACTION_DOWN) {
+                            x = event.getRawX();
+                            y = event.getRawY();
+                            onMoon = onLockMoon(lockWindow.getContext(), x, y);
+                        }
+                        if (!onMoon) return;
+                        float slop = ViewConfiguration.get(lockWindow.getContext())
+                                .getScaledTouchSlop();
+                        if (Math.abs(event.getRawX() - x) > slop
+                                || Math.abs(event.getRawY() - y) > slop
+                                || action == MotionEvent.ACTION_CANCEL
+                                || action == MotionEvent.ACTION_POINTER_DOWN) {
+                            onMoon = false;
+                        } else if (action == MotionEvent.ACTION_UP) {
+                            onMoon = false;
+                            if (event.getEventTime() - event.getDownTime() < 500) {
+                                open(lockWindow.getContext());
+                            }
+                        }
+                    } catch (Throwable t) {
+                        log("Volana: toucher verrouillé: " + t);
+                    }
+                }
+            });
+        } catch (Throwable t) {
+            log("Volana: toucher verrouillé indisponible: " + t);
+        }
+    }
+
+    private static boolean onLockMoon(Context context, float x, float y) {
+        SharedPreferences p = prefs(context);
+        if (!p.getBoolean(Config.TAP, false) || !p.getBoolean(Config.TAP_LOCK, false)) return false;
+        View icon = LockMoon.shown();
+        if (icon == null
+                || !context.getSystemService(KeyguardManager.class).isKeyguardLocked()) {
+            return false;
+        }
+        int[] at = new int[2];
+        icon.getLocationOnScreen(at);
+        float more = 12 * context.getResources().getDisplayMetrics().density;
+        return x >= at[0] - more && x <= at[0] + icon.getWidth() + more
+                && y >= at[1] - more && y <= at[1] + icon.getHeight() + more;
     }
 
     private static boolean onIcon(ViewGroup bar, float x) {
@@ -300,6 +363,7 @@ public class Hook implements IXposedHookLoadPackage {
             SharedPreferences p = prefs(context);
             MoonView moon = p.getBoolean(Config.LOCK_TOP, true) ? moon(context, null, p) : null;
             float density = context.getResources().getDisplayMetrics().density;
+            hookLockTap(lockWindow.getClass());
             LockMoon.install(lockWindow, moon,
                     Math.round(Math.max(16, p.getInt(Config.SIZE, Config.DEFAULT_SIZE)) * density));
         } catch (Throwable t) {
@@ -409,6 +473,11 @@ public class Hook implements IXposedHookLoadPackage {
                         .putInt(Config.TINT, i.getIntExtra(Config.TINT, Config.DEFAULT_TINT))
                         .putBoolean(Config.LOCK_TOP, i.getBooleanExtra(Config.LOCK_TOP, true))
                         .putBoolean(Config.TAP, i.getBooleanExtra(Config.TAP, false))
+                        .putBoolean(Config.TAP_LOCK, i.getBooleanExtra(Config.TAP_LOCK, false))
+                        .putBoolean(Config.FORECAST_WANTED,
+                                i.getBooleanExtra(Config.FORECAST_WANTED, false))
+                        .putBoolean(Config.SUN_PREVIEW_SET,
+                                i.getBooleanExtra(Config.SUN_PREVIEW_SET, false))
                         .putInt(Config.SKY, i.getIntExtra(Config.SKY, Look.NATURAL))
                         .putBoolean(Config.HALO, i.getBooleanExtra(Config.HALO, false))
                         .putBoolean(Config.ANIM, i.getBooleanExtra(Config.ANIM, true))
@@ -444,6 +513,18 @@ public class Hook implements IXposedHookLoadPackage {
                 }
             }
         }, new IntentFilter(Config.ACTION), Config.PERMISSION, null, Context.RECEIVER_EXPORTED);
+        // Screen on with an old weather: the app is asked to refresh it.
+        context.registerReceiver(new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) {
+                SharedPreferences p = prefs(c);
+                if (p.getInt(Config.ABSENT, 0) != SkyState.MODE_WEATHER
+                        && !p.getBoolean(Config.TAP, false)
+                        && !p.getBoolean(Config.FORECAST_WANTED, false)) return;
+                if (System.currentTimeMillis() - p.getLong(Config.WEATHER_TIME, 0) < 900000L) return;
+                c.sendBroadcast(new Intent(Config.STALE).setClassName("io.github.vxhxnx.volana",
+                        "io.github.vxhxnx.volana.Stale"));
+            }
+        }, new IntentFilter(Intent.ACTION_SCREEN_ON), Context.RECEIVER_NOT_EXPORTED);
         // The app asks whether the module is loaded.
         context.registerReceiver(new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) {

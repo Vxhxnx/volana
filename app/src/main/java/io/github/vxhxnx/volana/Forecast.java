@@ -51,6 +51,15 @@ final class Forecast {
         }
         prefs(context).edit().putString(DATA, data).putString(AIR, air).putString(PLACE, place)
                 .putLong(TIME, System.currentTimeMillis()).apply();
+        // The status bar shows the same figures.
+        JSONObject current = new JSONObject(data).getJSONObject("current");
+        SharedPreferences p = context.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE);
+        p.edit().putInt(Config.WEATHER_CODE, current.getInt("weather_code"))
+                .putInt(Config.WEATHER_DEG, (int) Math.round(current.getDouble("temperature_2m")))
+                .putLong(Config.WEATHER_TIME, System.currentTimeMillis())
+                .remove(Config.WEATHER_ERROR)
+                .apply();
+        if (p.getInt(Config.ABSENT, 0) == SkyState.MODE_WEATHER) Config.send(context, 0);
     }
 
     private static String get(String address) throws IOException {
@@ -141,6 +150,8 @@ final class Forecast {
             fetch(context);
         } catch (Exception e) {
             android.util.Log.w("Volana", "forecast", e);
+            context.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE).edit()
+                    .putString(Config.WEATHER_ERROR, String.valueOf(e.getMessage())).apply();
         }
         Widgets.update(context);
         Notice.update(context);

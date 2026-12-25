@@ -16,12 +16,23 @@ final class ForecastChart extends View {
     private int[] codes;
     private boolean[] nights;
     private double[] high = {}, low;
-    private String suffix = "";
+    private String suffix = "", markLabel;
+    private int mark = -1;
+    private final int sunStyle;
 
     ForecastChart(Context context) {
         super(context);
+        sunStyle = context.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE)
+                .getInt(Config.SUN_STYLE, 0);
         unit = getResources().getDisplayMetrics().density;
         textUnit = getResources().getDisplayMetrics().scaledDensity;
+    }
+
+    /** The column of the present hour or day, or -1. */
+    void mark(int index, String label) {
+        mark = index;
+        markLabel = label;
+        invalidate();
     }
 
     /** codes, nights, low and bottom may be null. */
@@ -68,12 +79,21 @@ final class ForecastChart extends View {
         float column = (float) getWidth() / Math.max(1, labels.length);
         for (int i = 0; i < labels.length; i++) {
             float x = i * column + column / 2;
-            write(canvas, labels[i], x, 14, 12, TEXT);
+            if (i == mark) {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(0x26B9C6EE);
+                canvas.drawRoundRect(x - column / 2 + unit, 0, x + column / 2 - unit, getHeight(),
+                        12 * unit, 12 * unit, paint);
+            }
+            paint.setFakeBoldText(i == mark);
+            write(canvas, i == mark ? markLabel : labels[i], x, 14, 12,
+                    i == mark ? ScreenActivity.ACCENT : TEXT);
+            paint.setFakeBoldText(false);
             if (codes != null && codes[i] >= 0) {
                 canvas.save();
                 canvas.translate(x - 14 * unit, 22 * unit);
                 SkyArt.weather(canvas, 28 * unit, codes[i], nights != null && nights[i],
-                        0xFFFFFFFF, -1);
+                        0xFFFFFFFF, -1, sunStyle);
                 canvas.restore();
             }
             if (bottom != null) write(canvas, bottom[i], x, 176, 11, RAIN);

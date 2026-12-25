@@ -145,7 +145,8 @@ public final class WeatherActivity extends ScreenActivity {
         final boolean night = now.optInt("is_day", 1) == 0;
         View icon = new View(this) {
             @Override protected void onDraw(Canvas canvas) {
-                SkyArt.weather(canvas, getWidth(), code, night, 0xFFFFFFFF, -1);
+                SkyArt.weather(canvas, getWidth(), code, night, 0xFFFFFFFF, -1,
+                        prefs.getInt(Config.SUN_STYLE, 0));
             }
         };
         row.addView(icon, new LinearLayout.LayoutParams(dp(76), dp(76)));
@@ -196,6 +197,7 @@ public final class WeatherActivity extends ScreenActivity {
         chart(L.t("Heure par heure", "Hour by hour"), hourlyTab, tab -> {
             hourlyTab = tab;
         }, (chart, tab) -> {
+            chart.mark(0, L.t("Maint.", "Now"));
             if (tab == 0) chart.set(labels, codes, nights, temperature, null, "°", rain);
             else chart.set(labels, null, null, tab == 1 ? wind : tab == 2 ? uv : quality, null,
                     "", null);
@@ -236,6 +238,8 @@ public final class WeatherActivity extends ScreenActivity {
         chart(L.t("Sur la semaine", "Over the week"), dailyTab, tab -> {
             dailyTab = tab;
         }, (chart, tab) -> {
+            chart.mark(java.util.Arrays.asList(labels).indexOf(L.t("Auj.", "Today")),
+                    L.t("Auj.", "Today"));
             if (tab == 0) chart.set(labels, codes, null, high, low, "°", rain);
             else chart.set(labels, null, null, tab == 1 ? wind : tab == 2 ? uv : quality, null,
                     "", null);

@@ -20,7 +20,8 @@ public class FetchJob extends JobService {
             scheduler.cancel(WEATHER);
             return;
         }
-        long period = p.getInt(Config.WEATHER_EVERY, 0) == 1 ? 3600000L : 1800000L;
+        int every = p.getInt(Config.WEATHER_EVERY, 0);
+        long period = every == 2 ? 900000L : every == 1 ? 3600000L : 1800000L;
         JobInfo pending = scheduler.getPendingJob(WEATHER);
         if (pending != null && pending.getIntervalMillis() == period) return;
         scheduler.schedule(new JobInfo.Builder(WEATHER,
@@ -45,9 +46,6 @@ public class FetchJob extends JobService {
         new Thread(() -> {
             if (params.getJobId() == WEATHER) {
                 Weather.fetch(getApplicationContext());
-                if (Forecast.wanted(getApplicationContext())) {
-                    Forecast.refresh(getApplicationContext());
-                }
             } else {
                 Comets.fetch(getApplicationContext());
                 Agenda.sync(getApplicationContext());
