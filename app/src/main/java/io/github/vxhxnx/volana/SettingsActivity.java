@@ -1,6 +1,5 @@
 package io.github.vxhxnx.volana;
 
-import android.app.Activity;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.drawable.GradientDrawable;
@@ -11,42 +10,27 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
-import android.widget.ScrollView;
-import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.text.SimpleDateFormat;
 import java.util.Calendar;
-import java.util.Date;
-import java.util.function.IntConsumer;
 
-public class SettingsActivity extends Activity {
+public class SettingsActivity extends ScreenActivity {
+    private static final int LOOK = 11, AGENDA_NOTES = 12, NOTIFICATIONS = 13, LANGUAGE = 14,
+            HELP = 15;
+    private static final int NOTIFY = 2, AGENDA = 3, EXPORT = 4, IMPORT = 5;
+
     private SharedPreferences prefs;
-    private LinearLayout page;
     private HeroView hero;
-    private CalendarView calendar;
-    private LinearLayout dayPanel;
-    private Calendar chosen;
+    private NotesPanel notes;
     private Switch agendaSwitch;
-    private static final int AGENDA = 3, EXPORT = 4, IMPORT = 5;
-    private static final int HOME = 0, SKY = 1, SETTINGS = 2, BAR = 10, LOOK = 11, AGENDA_NOTES = 12,
-            NOTIFICATIONS = 13, LANGUAGE = 14, HELP = 15;
-    private static final int ACCENT = 0xFFB9C6EE, MUTED = 0xFFA9ACB8, BLOCK = 0xFF23252F;
-    private final android.util.SparseArray<ScrollView> screens = new android.util.SparseArray<>();
-    private final TextView[] tabs = new TextView[3];
-    private final TextView[] tabIcons = new TextView[3];
-    private android.widget.FrameLayout frame;
-    private int screen = HOME;
-    private android.window.OnBackInvokedCallback back;
     private long redUntil;
     private TextView cometText;
     private TextView placeText;
     private TextView inactive;
     private Switch noticeSwitch;
     private boolean moduleActive;
-    private static final int NOTIFY = 2;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -102,33 +86,10 @@ public class SettingsActivity extends Activity {
         button(page, L.t("Saisir ma position", "Enter my location"), this::typePlace);
         page = home;
 
+        notes = new NotesPanel(this);
         if (texture != null) {
             group(null, BLOCK, 18);
-            calendar = new CalendarView(this, texture, Sky.south(), tint(), appStyle());
-            LinearLayout header = new LinearLayout(this);
-            header.setGravity(Gravity.CENTER_VERTICAL);
-            header.setPadding(0, 0, 0, dp(8));
-            TextView title = new TextView(this);
-            title.setTextSize(18);
-            title.setGravity(Gravity.CENTER);
-            Runnable name = () -> title.setText(new SimpleDateFormat("LLLL yyyy", L.locale())
-                    .format(calendar.month().getTime()));
-            Button previous = pill("‹", () -> { calendar.move(-1); name.run(); closeDay(); });
-            Button following = pill("›", () -> { calendar.move(1); name.run(); closeDay(); });
-            name.run();
-            header.addView(previous, new LinearLayout.LayoutParams(dp(56), dp(40)));
-            header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-            header.addView(following, new LinearLayout.LayoutParams(dp(56), dp(40)));
-            page.addView(header);
-            page.addView(calendar, new LinearLayout.LayoutParams(-1, -2));
-            dayPanel = new LinearLayout(this);
-            dayPanel.setOrientation(LinearLayout.VERTICAL);
-            page.addView(dayPanel);
-            calendar.onDay(day -> {
-                chosen = day;
-                showDay();
-            });
-            markNotes();
+            notes.build(texture, Sky.south(), tint(), appStyle());
             page = home;
         }
 
@@ -361,170 +322,6 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    private void newScreen(int id, String title) {
-        page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(12), dp(12), dp(12), dp(24));
-        TextView heading = text(title, 22);
-        heading.setPadding(dp(6), dp(4), dp(6), dp(12));
-        if (id >= BAR) heading.setOnClickListener(v -> show(SETTINGS));
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(page);
-        frame.addView(scroll);
-        screens.put(id, scroll);
-    }
-
-    /** Adds a rounded block to the screen; what follows goes into it. */
-    private void group(String title, int color, int radius) {
-        if (title != null) header(title);
-        LinearLayout block = new LinearLayout(this);
-        block.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(color);
-        shape.setCornerRadius(dp(radius));
-        block.setBackground(shape);
-        block.setClipToOutline(true);
-        block.setPadding(dp(16), dp(14), dp(16), dp(14));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = dp(8);
-        page.addView(block, lp);
-        page = block;
-    }
-
-    private void header(String title) {
-        TextView view = text(title, 14);
-        view.setTextColor(ACCENT);
-        view.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        view.setPadding(dp(16), dp(14), dp(16), 0);
-    }
-
-    private void note(String value) {
-        TextView view = text(value, 13);
-        view.setTextColor(MUTED);
-        view.setPadding(0, dp(4), 0, dp(4));
-    }
-
-    /** One line of the settings list; opens a category. */
-    private void row(String title, String subtitle, int target, boolean first, boolean last) {
-        android.text.SpannableString value = new android.text.SpannableString(title + "\n" + subtitle);
-        value.setSpan(new android.text.style.RelativeSizeSpan(0.82f), title.length(), value.length(), 0);
-        value.setSpan(new android.text.style.ForegroundColorSpan(MUTED), title.length(), value.length(), 0);
-        TextView view = new TextView(this);
-        view.setText(value);
-        view.setTextSize(16);
-        view.setPadding(dp(18), dp(14), dp(18), dp(14));
-        float top = dp(first ? 18 : 6), bottom = dp(last ? 18 : 6);
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(0xFF000000);
-        shape.setCornerRadii(new float[]{top, top, top, top, bottom, bottom, bottom, bottom});
-        view.setBackground(ripple(shape));
-        view.setOnClickListener(v -> show(target));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = dp(first ? 8 : 3);
-        page.addView(view, lp);
-    }
-
-    private android.graphics.drawable.Drawable ripple(GradientDrawable shape) {
-        return new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(0x33B9C6EE), shape, null);
-    }
-
-    private Button pill(String label, Runnable action) {
-        Button button = new Button(this);
-        button.setText(label);
-        button.setAllCaps(false);
-        button.setTextColor(0xFF1C2440);
-        button.setStateListAnimator(null);
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(ACCENT);
-        shape.setCornerRadius(dp(24));
-        button.setBackground(ripple(shape));
-        button.setOnClickListener(v -> action.run());
-        return button;
-    }
-
-    private RadioButton radio(String label, int id) {
-        RadioButton button = new RadioButton(this);
-        button.setText(label);
-        button.setId(id);
-        button.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
-        return button;
-    }
-
-    private LinearLayout navigation() {
-        LinearLayout bar = new LinearLayout(this);
-        bar.setBackgroundColor(0xFF000000);
-        bar.setPadding(0, dp(8), 0, dp(8));
-        String[] icons = {"☾", "✦", "⚙\uFE0E"};
-        String[] names = {L.t("Accueil", "Home"), L.t("Ciel", "Sky"), L.t("Réglages", "Settings")};
-        for (int i = 0; i < 3; i++) {
-            final int target = i;
-            LinearLayout item = new LinearLayout(this);
-            item.setOrientation(LinearLayout.VERTICAL);
-            item.setGravity(Gravity.CENTER_HORIZONTAL);
-            tabIcons[i] = new TextView(this);
-            tabIcons[i].setText(icons[i]);
-            tabIcons[i].setTextSize(18);
-            tabIcons[i].setGravity(Gravity.CENTER);
-            item.addView(tabIcons[i], new LinearLayout.LayoutParams(dp(60), dp(32)));
-            tabs[i] = new TextView(this);
-            tabs[i].setText(names[i]);
-            tabs[i].setTextSize(12);
-            tabs[i].setGravity(Gravity.CENTER);
-            item.addView(tabs[i]);
-            item.setOnClickListener(v -> show(target));
-            bar.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
-        }
-        return bar;
-    }
-
-    private void show(int target) {
-        if (screens.get(target) == null) target = HOME;
-        screen = target;
-        for (int i = 0; i < screens.size(); i++) {
-            screens.valueAt(i).setVisibility(screens.keyAt(i) == target
-                    ? android.view.View.VISIBLE : android.view.View.GONE);
-        }
-        int tab = target >= BAR ? SETTINGS : target;
-        for (int i = 0; i < 3; i++) {
-            int color = i == tab ? 0xFFFFFFFF : MUTED;
-            tabs[i].setTextColor(color);
-            tabIcons[i].setTextColor(color);
-            GradientDrawable shape = new GradientDrawable();
-            shape.setColor(i == tab ? 0xFF353C52 : 0);
-            shape.setCornerRadius(dp(16));
-            tabIcons[i].setBackground(shape);
-        }
-        handleBack();
-    }
-
-    /** Android 13 and later: the back gesture is only taken away from the home screen. */
-    private void handleBack() {
-        if (android.os.Build.VERSION.SDK_INT < 33) return;
-        if (back == null) back = this::goBack;
-        getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(back);
-        if (screen != HOME) {
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
-                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, back);
-        }
-    }
-
-    private void goBack() {
-        show(screen >= BAR ? SETTINGS : HOME);
-    }
-
-    /** Android 11 and 12. */
-    @SuppressWarnings("deprecation")
-    @Override public void onBackPressed() {
-        if (screen == HOME) super.onBackPressed();
-        else goBack();
-    }
-
-    @Override protected void onSaveInstanceState(Bundle state) {
-        super.onSaveInstanceState(state);
-        state.putInt("screen", screen);
-    }
-
     private String clock(long time) {
         return time < 0 ? "—" : format("HH:mm", time);
     }
@@ -691,10 +488,6 @@ public class SettingsActivity extends Activity {
         recreate();
     }
 
-    private void toast(String message) {
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
-    }
-
     private void fetchComets() {
         if (!prefs.getBoolean(Config.COMETS_ON, false)) return;
         cometText.setText(L.t("Recherche des comètes…", "Looking for comets…"));
@@ -741,219 +534,6 @@ public class SettingsActivity extends Activity {
         }).start();
     }
 
-    private void button(LinearLayout into, String label, Runnable action) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(46));
-        lp.topMargin = dp(8);
-        into.addView(pill(label, action), lp);
-    }
-
-    private void markNotes() {
-        java.util.Set<String> dates = new java.util.HashSet<>();
-        for (Notes.Note n : Notes.all(this)) dates.add(n.date);
-        calendar.marked(dates);
-    }
-
-    private void closeDay() {
-        chosen = null;
-        if (dayPanel != null) dayPanel.removeAllViews();
-    }
-
-    private TextView line(LinearLayout into, String value, int size) {
-        TextView view = new TextView(this);
-        view.setText(value);
-        view.setTextSize(size);
-        view.setPadding(0, dp(6), 0, dp(6));
-        into.addView(view);
-        return view;
-    }
-
-    /** Under the calendar: the tapped day, its event and its notes. */
-    private void showDay() {
-        dayPanel.removeAllViews();
-        if (chosen == null) return;
-        line(dayPanel, format(L.t("EEEE d MMMM yyyy", "EEEE d MMMM yyyy"), chosen.getTimeInMillis()), 18);
-        long night = Events.night(chosen.getTimeInMillis());
-        int type = Events.of(night);
-        if (type != Events.NONE) {
-            long best = Events.bestTime(night, type);
-            line(dayPanel, Events.name(night, type) + (best > 0 ? ", " + format("HH:mm", best) : ""), 15)
-                    .setTextColor(0xFFFFD68C);
-        }
-        String date = Notes.date(chosen);
-        for (Notes.Note n : Notes.all(this)) {
-            if (!n.date.equals(date)) continue;
-            String when = n.mode == Notes.AT_TIME
-                    ? String.format(java.util.Locale.ROOT, " · %02d:%02d", n.hour, n.minute)
-                    : n.mode == Notes.ALL_DAY ? L.t(" · toute la journée", " · all day") : "";
-            TextView row = line(dayPanel, "● " + Notes.category(n.category) + " : " + n.title
-                    + when + bullets(n.body), 16);
-            row.setOnClickListener(v -> editNote(n, false));
-        }
-        button(dayPanel, L.t("+ Ajouter une note", "+ Add a note"), () -> {
-            Notes.Note n = new Notes.Note();
-            n.id = System.currentTimeMillis();
-            n.date = date;
-            editNote(n, true);
-        });
-    }
-
-    private static String bullets(String body) {
-        StringBuilder out = new StringBuilder();
-        for (String s : body.split("\n")) {
-            if (!s.trim().isEmpty()) out.append("\n    • ").append(s.trim());
-        }
-        return out.toString();
-    }
-
-    private void editNote(Notes.Note n, boolean fresh) {
-        LinearLayout form = new LinearLayout(this);
-        form.setOrientation(LinearLayout.VERTICAL);
-        form.setPadding(dp(20), dp(8), dp(20), 0);
-
-        EditText title = new EditText(this);
-        title.setHint(L.t("Titre", "Title"));
-        title.setSingleLine(true);
-        title.setText(n.title);
-        form.addView(title);
-
-        line(form, L.t("Catégorie", "Category"), 13);
-        RadioGroup categories = new RadioGroup(this);
-        for (int i = 0; i < 4; i++) {
-            RadioButton b = new RadioButton(this);
-            b.setText(Notes.category(i));
-            b.setId(300 + i);
-            categories.addView(b);
-        }
-        categories.check(300 + n.category);
-        form.addView(categories);
-
-        EditText body = new EditText(this);
-        body.setHint(L.t("Notes : une ligne = une puce", "Notes: one line = one bullet"));
-        body.setInputType(android.text.InputType.TYPE_CLASS_TEXT
-                | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        body.setMinLines(3);
-        body.setGravity(Gravity.TOP);
-        body.setText(n.body);
-        form.addView(body);
-
-        line(form, L.t("Heure", "Time"), 13);
-        RadioGroup modes = new RadioGroup(this);
-        String[] labels = {timeLabel(n), L.t("Toute la journée", "All day"),
-                L.t("Sans heure", "No time")};
-        RadioButton[] choices = new RadioButton[3];
-        for (int i = 0; i < 3; i++) {
-            choices[i] = new RadioButton(this);
-            choices[i].setText(labels[i]);
-            choices[i].setId(400 + i);
-            modes.addView(choices[i]);
-        }
-        modes.check(400 + n.mode);
-        choices[0].setOnClickListener(v -> new android.app.TimePickerDialog(this, (picker, h, m) -> {
-            n.hour = h;
-            n.minute = m;
-            choices[0].setText(timeLabel(n));
-        }, n.hour, n.minute, true).show());
-        form.addView(modes);
-
-        Runnable read = () -> {
-            n.title = title.getText().toString().trim();
-            n.body = body.getText().toString().trim();
-            n.category = categories.getCheckedRadioButtonId() - 300;
-            n.mode = modes.getCheckedRadioButtonId() - 400;
-        };
-        Runnable save = () -> {
-            read.run();
-            if (n.title.isEmpty() && n.body.isEmpty()) return;
-            Notes.save(this, n);
-            markNotes();
-            showDay();
-        };
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(form);
-        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
-                .setTitle(n.date)
-                .setView(scroll)
-                .setPositiveButton(L.t("Enregistrer", "Save"), (d, w) -> save.run())
-                .setNeutralButton(L.t("Vers l'agenda", "To agenda"), (d, w) -> {
-                    save.run();
-                    addToAgenda(n);
-                })
-                .setNegativeButton(android.R.string.cancel, null)
-                .create();
-        if (!fresh) {
-            button(form, L.t("Supprimer la note", "Delete note"),
-                    () -> new android.app.AlertDialog.Builder(this)
-                            .setMessage(L.t("Supprimer cette note ?", "Delete this note?"))
-                            .setNegativeButton(android.R.string.cancel, null)
-                            .setPositiveButton(android.R.string.ok, (d, w) -> {
-                                Notes.delete(this, n.id);
-                                dialog.dismiss();
-                                markNotes();
-                                showDay();
-                            }).show());
-        }
-        // A tap outside must not lose what has been written.
-        dialog.setCanceledOnTouchOutside(false);
-        dialog.show();
-    }
-
-    private static String timeLabel(Notes.Note n) {
-        return L.t("À une heure précise : ", "At a set time: ")
-                + String.format(java.util.Locale.ROOT, "%02d:%02d", n.hour, n.minute);
-    }
-
-    /** Opens the calendar app with the event prefilled; the user confirms. */
-    private void addToAgenda(Notes.Note n) {
-        boolean timed = n.mode == Notes.AT_TIME;
-        java.time.LocalDate date = java.time.LocalDate.parse(n.date);
-        long begin = timed ? date.atTime(n.hour, n.minute)
-                .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-                : date.toEpochDay() * 86400000L;
-        android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_INSERT,
-                android.provider.CalendarContract.Events.CONTENT_URI)
-                .putExtra(android.provider.CalendarContract.Events.TITLE,
-                        n.title.isEmpty() ? Notes.category(n.category) : n.title)
-                .putExtra(android.provider.CalendarContract.Events.DESCRIPTION, bullets(n.body).trim())
-                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin)
-                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME,
-                        begin + (timed ? 3600000L : 86400000L))
-                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_ALL_DAY, !timed);
-        try {
-            startActivity(intent);
-        } catch (android.content.ActivityNotFoundException e) {
-            toast(L.t("Aucune appli d'agenda trouvée.", "No calendar app found."));
-        }
-    }
-
-    @Override protected void onActivityResult(int code, int result, android.content.Intent data) {
-        if (result != RESULT_OK || data == null || data.getData() == null) return;
-        try {
-            if (code == EXPORT) {
-                try (java.io.OutputStream out = getContentResolver()
-                        .openOutputStream(data.getData(), "wt")) {
-                    out.write(Notes.export(this).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                }
-                toast(L.t("Notes exportées.", "Notes exported."));
-            } else if (code == IMPORT) {
-                java.io.ByteArrayOutputStream all = new java.io.ByteArrayOutputStream();
-                try (java.io.InputStream in = getContentResolver().openInputStream(data.getData())) {
-                    byte[] part = new byte[8192];
-                    for (int n; (n = in.read(part)) > 0 && all.size() < 2000000; ) all.write(part, 0, n);
-                }
-                int count = Notes.restore(this, all.toString("UTF-8"));
-                toast(count + L.t(" note(s) importée(s).", " note(s) imported."));
-                if (calendar != null) {
-                    markNotes();
-                    showDay();
-                }
-            }
-        } catch (Exception e) {
-            toast(L.t("Fichier illisible.", "Could not read or write the file."));
-        }
-    }
-
     private void eventRow(int type, String value) {
         TextView row = new TextView(this);
         row.setText(value);
@@ -970,10 +550,11 @@ public class SettingsActivity extends Activity {
         page.addView(row);
     }
 
-    private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+    @Override protected void onActivityResult(int code, int result, android.content.Intent data) {
+        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        if (code == EXPORT) notes.exportNotes(data.getData());
+        else if (code == IMPORT) notes.importNotes(data.getData());
     }
-
 
     private int tint() { return prefs.getInt(Config.TINT, Config.DEFAULT_TINT); }
 
@@ -981,12 +562,6 @@ public class SettingsActivity extends Activity {
     private int appStyle() {
         int style = prefs.getInt(Config.STYLE, 0);
         return style > 0 ? style : MoonPixels.BRIGHT;
-    }
-
-    private static String format(String pattern, long time) {
-        SimpleDateFormat format = new SimpleDateFormat(pattern, L.locale());
-        format.setTimeZone(Sky.ZONE);
-        return format.format(new Date(time));
     }
 
     private void radios(String[] labels, String key, int fallback) {
@@ -1004,19 +579,6 @@ public class SettingsActivity extends Activity {
             redraw();
         });
         page.addView(group);
-    }
-
-    private Switch toggle(String label, String key, boolean fallback) {
-        Switch button = new Switch(this);
-        button.setText(label);
-        button.setTextSize(16);
-        button.setPadding(0, dp(8), 0, dp(8));
-        button.setChecked(prefs.getBoolean(key, fallback));
-        int[][] states = {{android.R.attr.state_checked}, {}};
-        button.setThumbTintList(new android.content.res.ColorStateList(states, new int[]{ACCENT, 0xFFBBBBBB}));
-        button.setTrackTintList(new android.content.res.ColorStateList(states, new int[]{0xFF6B78A8, 0xFF4A4D59}));
-        page.addView(button);
-        return button;
     }
 
     private void look(String label, String key, boolean fallback) {
@@ -1037,7 +599,7 @@ public class SettingsActivity extends Activity {
     private void redraw() {
         boolean red = System.currentTimeMillis() < redUntil;
         if (hero != null) hero.update(Sky.south(), tint(), appStyle(), red);
-        if (calendar != null) calendar.update(Sky.south(), tint(), appStyle());
+        if (notes != null) notes.redraw(Sky.south(), tint(), appStyle());
     }
 
     /** Restarts System UI only (asks for root access). */
@@ -1054,37 +616,6 @@ public class SettingsActivity extends Activity {
             if (code != 0) runOnUiThread(() -> Toast.makeText(this,
                     L.t("Échec : autorise l'accès root pour Volana", "Failed: allow root access for Volana"), Toast.LENGTH_LONG).show());
         }).start();
-    }
-
-    private void centered(String value, int size, int color) {
-        TextView view = text(value, size);
-        view.setGravity(Gravity.CENTER_HORIZONTAL);
-        view.setTextColor(color);
-    }
-
-    private TextView text(String value, int size) {
-        TextView view = new TextView(this);
-        view.setText(value);
-        view.setTextSize(size);
-        page.addView(view);
-        return view;
-    }
-
-    private void slider(String label, int min, int max, int value, IntConsumer onChange) {
-        TextView title = text(label + " : " + value, 16);
-        SeekBar bar = new SeekBar(this);
-        bar.setMin(min);
-        bar.setMax(max);
-        bar.setProgress(value);
-        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar s, int v, boolean user) {
-                title.setText(label + " : " + v);
-                if (user) onChange.accept(v);
-            }
-            @Override public void onStartTrackingTouch(SeekBar s) {}
-            @Override public void onStopTrackingTouch(SeekBar s) {}
-        });
-        page.addView(bar);
     }
 
     private void save(String key, int value) {
