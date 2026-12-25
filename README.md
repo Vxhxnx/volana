@@ -1,5 +1,7 @@
 # Volana
 
+![Volana demo: the moon and the weather in the status bar](https://raw.githubusercontent.com/Vxhxnx/volana/main/docs/volana_demo.gif)
+
 *[English](#english) · [Français](#français)*
 
 "Volana" means "moon" in Malagasy.
