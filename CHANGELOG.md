@@ -7,6 +7,7 @@
 - Notifications facultatives : la lune du jour et le lever de la lune.
 - Écran À propos.
 - Écran météo : heure par heure et sur 7 jours (temps, vent, UV, air), ouvert depuis l'accueil ou par un appui long sur l'icône.
+- Météo facultative sur les widgets ; notification permanente au choix (météo par heure ou lune).
 - Température en haut à droite ou à côté de l'icône, taille réglable.
 
 ## Volana 2.3

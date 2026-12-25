@@ -27,7 +27,7 @@ public final class Notice extends BroadcastReceiver {
 
     private static final String DAILY = "io.github.vxhxnx.volana.DAILY";
     private static final String RISE = "io.github.vxhxnx.volana.RISE";
-    private static final int DAILY_ID = 2, RISE_ID = 3;
+    private static final int DAILY_ID = 2, RISE_ID = 3, WEATHER_ID = 4;
 
     /** Boot, app update, time change, hourly reminder and the two dated notifications. */
     @Override public void onReceive(Context context, Intent intent) {
@@ -173,19 +173,98 @@ public final class Notice extends BroadcastReceiver {
             schedule(context, p);
             PendingIntent again = PendingIntent.getBroadcast(context, 0,
                     new Intent(context, Notice.class), PendingIntent.FLAG_IMMUTABLE);
-            if (!p.getBoolean(Config.NOTICE, false)) {
+            boolean moon = p.getBoolean(Config.NOTICE, false);
+            boolean weather = Forecast.prefs(context).getBoolean(Forecast.PINNED, false);
+            if (moon) {
+                manager.createNotificationChannel(new NotificationChannel(CHANNEL,
+                        L.t("Lune", "Moon"), NotificationManager.IMPORTANCE_LOW));
+                manager.notify(ID, build(context, p));
+            } else {
                 manager.cancel(ID);
-                alarms.cancel(again);
-                return;
             }
-            manager.createNotificationChannel(new NotificationChannel(CHANNEL,
-                    L.t("Lune", "Moon"), NotificationManager.IMPORTANCE_LOW));
-            manager.notify(ID, build(context, p));
+            Forecast.Now now = weather ? Forecast.now(context) : null;
+            if (now != null) {
+                manager.createNotificationChannel(new NotificationChannel("forecast",
+                        L.t("Météo par heure", "Hourly weather"),
+                        NotificationManager.IMPORTANCE_LOW));
+                manager.notify(WEATHER_ID, hourly(context, now));
+            } else {
+                manager.cancel(WEATHER_ID);
+            }
             // Inexact alarm that does not wake the phone: the battery doesn't feel it.
-            alarms.set(AlarmManager.RTC, System.currentTimeMillis() + HOUR, again);
+            if (moon || weather) {
+                alarms.set(AlarmManager.RTC, System.currentTimeMillis() + HOUR, again);
+            } else {
+                alarms.cancel(again);
+            }
         } catch (Exception e) {
             android.util.Log.w("Volana", "notification", e);
         }
+    }
+
+    /** The next hours, as a picture on its own dark background. */
+    private static Notification hourly(Context context, Forecast.Now now) {
+        int column = 160;
+        Bitmap picture = Bitmap.createBitmap(column * Forecast.Now.HOURS, 290,
+                Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(picture);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(0xFF23252F);
+        canvas.drawRoundRect(0, 0, picture.getWidth(), picture.getHeight(), 40, 40, paint);
+        paint.setTextAlign(Paint.Align.CENTER);
+        for (int i = 0; i < Forecast.Now.HOURS; i++) {
+            float x = i * column + column / 2f;
+            write(canvas, paint, format(L.t("H 'h'", "HH:00"), now.times[i]), x, 52, 38,
+                    0xFFC9CDDD, false);
+            canvas.save();
+            canvas.translate(x - 48, 68);
+            SkyArt.weather(canvas, 96, now.codes[i], now.nights[i], 0xFFFFFFFF, -1);
+            canvas.restore();
+            write(canvas, paint, now.temperatures[i] + "°", x, 216, 46, 0xFFEEF0FA, true);
+            if (now.rains[i] >= 0) {
+                write(canvas, paint, now.rains[i] + " %", x, 266, 34, 0xFF5FB4FF, false);
+            }
+        }
+        Bitmap small = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888);
+        SkyArt.weather(new Canvas(small), 96, now.code, now.night, 0xFFFFFFFF, -1);
+        android.widget.RemoteViews big = new android.widget.RemoteViews(context.getPackageName(),
+                R.layout.notification);
+        big.setImageViewBitmap(R.id.image, picture);
+        StringBuilder next = new StringBuilder();
+        for (int i = 1; i < 4; i++) {
+            next.append(format(L.t("H 'h' ", "HH:00 "), now.times[i]))
+                    .append(now.temperatures[i]).append("°   ");
+        }
+        return new Notification.Builder(context, "forecast")
+                .setSmallIcon(Icon.createWithBitmap(small))
+                .setContentTitle(now.temperature + "° · " + L.t("Jour ", "Day ") + now.high
+                        + "° · " + L.t("Nuit ", "Night ") + now.low + "°")
+                .setContentText(next.toString().trim())
+                .setStyle(new Notification.DecoratedCustomViewStyle())
+                .setCustomBigContentView(big)
+                .setContentIntent(PendingIntent.getActivity(context, 0,
+                        new Intent(context, WeatherActivity.class), PendingIntent.FLAG_IMMUTABLE))
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setShowWhen(false)
+                .setCategory(Notification.CATEGORY_STATUS)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .build();
+    }
+
+    private static void write(Canvas canvas, Paint paint, String value, float x, float y,
+                              int size, int color, boolean bold) {
+        paint.setTextSize(size);
+        paint.setColor(color);
+        paint.setTypeface(bold ? android.graphics.Typeface.DEFAULT_BOLD
+                : android.graphics.Typeface.DEFAULT);
+        canvas.drawText(value, x, y, paint);
+    }
+
+    private static String format(String pattern, long time) {
+        SimpleDateFormat format = new SimpleDateFormat(pattern, L.locale());
+        format.setTimeZone(Sky.ZONE);
+        return format.format(new Date(time));
     }
 
     private static Notification build(Context context, SharedPreferences p) {

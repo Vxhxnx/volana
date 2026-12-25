@@ -1,0 +1,11 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/image" android:layout_width="match_parent"
+        android:layout_height="match_parent" android:scaleType="fitCenter"
+        android:contentDescription="Volana" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical">
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="70" />
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="30" android:id="@+id/weather" />
+    </LinearLayout>
+</FrameLayout>

@@ -16,7 +16,7 @@ import java.util.Locale;
 /** Forecast and air quality from Open-Meteo, kept for when there is no connection. */
 final class Forecast {
     static final String PREFS = "forecast", DATA = "data", AIR = "air", TIME = "time",
-            PLACE = "place", ALLOWED = "allowed";
+            PLACE = "place", ALLOWED = "allowed", WIDGETS = "widgets", PINNED = "pinned";
 
     private Forecast() {}
 
@@ -71,6 +71,79 @@ final class Forecast {
         } finally {
             connection.disconnect();
         }
+    }
+
+    /** Whether widgets or the permanent notification need fresh figures. */
+    static boolean wanted(Context context) {
+        SharedPreferences p = prefs(context);
+        return p.getBoolean(WIDGETS, false) || p.getBoolean(PINNED, false);
+    }
+
+    /** The stored forecast, seen from the present hour. */
+    static final class Now {
+        int code, temperature, high, low, rain = -1;
+        boolean night;
+        static final int HOURS = 6;
+        final long[] times = new long[HOURS];
+        final int[] codes = new int[HOURS], temperatures = new int[HOURS], rains = new int[HOURS];
+        final boolean[] nights = new boolean[HOURS];
+    }
+
+    /** Null without a forecast for this place that still covers the next hours. */
+    static Now now(Context context) {
+        SharedPreferences p = prefs(context);
+        String stored = p.getString(DATA, null);
+        if (stored == null || !place().equals(p.getString(PLACE, null))) return null;
+        try {
+            JSONObject data = new JSONObject(stored);
+            JSONObject hours = data.getJSONObject("hourly"), days = data.getJSONObject("daily"),
+                    current = data.getJSONObject("current");
+            long time = System.currentTimeMillis();
+            JSONArray times = hours.getJSONArray("time"), dates = days.getJSONArray("time");
+            int first = 0, day = 0;
+            while (first < times.length() - 1 && times.getLong(first + 1) * 1000 <= time) first++;
+            while (day < dates.length() - 1 && dates.getLong(day + 1) * 1000 <= time) day++;
+            if (first + Now.HOURS > times.length()
+                    || times.getLong(first) * 1000 < time - 3600000L) {
+                return null;
+            }
+            Now now = new Now();
+            for (int i = 0; i < Now.HOURS; i++) {
+                now.times[i] = times.getLong(first + i) * 1000;
+                now.codes[i] = (int) value(hours, "weather_code", first + i);
+                now.temperatures[i] = (int) Math.round(value(hours, "temperature_2m", first + i));
+                double rain = value(hours, "precipitation_probability", first + i);
+                now.rains[i] = Double.isNaN(rain) ? -1 : (int) Math.round(rain);
+                now.nights[i] = value(hours, "is_day", first + i) == 0;
+            }
+            // The measured "now" is only used while it is recent.
+            boolean recent = time - p.getLong(TIME, 0) < 3600000L;
+            now.code = recent ? current.getInt("weather_code") : now.codes[0];
+            now.night = recent ? current.optInt("is_day", 1) == 0 : now.nights[0];
+            now.temperature = recent ? (int) Math.round(current.getDouble("temperature_2m"))
+                    : now.temperatures[0];
+            now.high = (int) Math.round(value(days, "temperature_2m_max", day));
+            now.low = (int) Math.round(value(days, "temperature_2m_min", day));
+            double rain = value(days, "precipitation_probability_max", day);
+            if (!Double.isNaN(rain)) now.rain = (int) Math.round(rain);
+            return now;
+        } catch (org.json.JSONException e) {
+            return null;
+        }
+    }
+
+    /** Fetches, then redraws the widgets and the notification. Never on the main thread. */
+    static void refresh(Context context) {
+        try {
+            SharedPreferences p = context.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE);
+            L.en = p.getBoolean(Config.ENGLISH, false);
+            Place.load(p);
+            fetch(context);
+        } catch (Exception e) {
+            android.util.Log.w("Volana", "forecast", e);
+        }
+        Widgets.update(context);
+        Notice.update(context);
     }
 
     /** A value of a series, or NaN when it is missing. */

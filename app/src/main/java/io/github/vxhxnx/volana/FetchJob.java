@@ -16,7 +16,7 @@ public class FetchJob extends JobService {
     static void scheduleWeather(Context context) {
         SharedPreferences p = context.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE);
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);
-        if (p.getInt(Config.ABSENT, 0) != SkyState.MODE_WEATHER) {
+        if (p.getInt(Config.ABSENT, 0) != SkyState.MODE_WEATHER && !Forecast.wanted(context)) {
             scheduler.cancel(WEATHER);
             return;
         }
@@ -45,6 +45,9 @@ public class FetchJob extends JobService {
         new Thread(() -> {
             if (params.getJobId() == WEATHER) {
                 Weather.fetch(getApplicationContext());
+                if (Forecast.wanted(getApplicationContext())) {
+                    Forecast.refresh(getApplicationContext());
+                }
             } else {
                 Comets.fetch(getApplicationContext());
                 Agenda.sync(getApplicationContext());

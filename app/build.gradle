@@ -7,7 +7,7 @@ android {
         applicationId 'io.github.vxhxnx.volana'
         minSdk 30
         targetSdk 36
-        versionCode 30
+        versionCode 31
         versionName '2.4'
     }
     // The signing key stays out of the repository: without it, the release APK is not signed.

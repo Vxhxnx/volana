@@ -79,6 +79,16 @@ public class SettingsActivity extends ScreenActivity {
 
         button(page, L.t("Météo et prévisions", "Weather and forecast"),
                 () -> startActivity(new android.content.Intent(this, WeatherActivity.class)));
+        Switch widgets = toggle(L.t("Météo sur les widgets", "Weather on the widgets"), "", false);
+        widgets.setChecked(Forecast.prefs(this).getBoolean(Forecast.WIDGETS, false));
+        widgets.setOnCheckedChangeListener((b, checked) -> {
+            if (checked) {
+                allowForecast(() -> setForecast(Forecast.WIDGETS, true),
+                        () -> widgets.setChecked(false));
+            } else {
+                setForecast(Forecast.WIDGETS, false);
+            }
+        });
 
         // Rise and set times.
         riseSetCard(L.t("Lune", "Moon"), Sky.riseSet(midnight.getTimeInMillis(), true));
@@ -321,6 +331,10 @@ public class SettingsActivity extends ScreenActivity {
         Notice.update(this);
         FetchJob.schedule(this);
         FetchJob.scheduleWeather(this);
+        if (Forecast.wanted(this)
+                && now - Forecast.prefs(this).getLong(Forecast.TIME, 0) > 1800000L) {
+            new Thread(() -> Forecast.refresh(getApplicationContext())).start();
+        }
         if (now - prefs.getLong(Config.WEATHER_TIME, 0) > 1800000L) fetchWeather();
         if (now - prefs.getLong(Config.AGENDA_TIME, 0) > 12 * 3600000L) syncAgenda();
         if (prefs.getBoolean(Config.COMETS_ON, false)
@@ -380,16 +394,76 @@ public class SettingsActivity extends ScreenActivity {
         });
 
         page = sub;
-        group(null, BLOCK, 18);
-        Switch notice = toggle(L.t("Lune en notification (sans root)",
-                "Moon as a notification (no root)"), Config.NOTICE, false);
-        note(L.t("La phase du jour en blanc dans la barre d'état, place choisie par Android.",
-                "Today's phase in white in the status bar, placed by Android."));
-        notifying(notice, on -> {
-            prefs.edit().putBoolean(Config.NOTICE, on).apply();
-            Notice.update(this);
-            showWarning();
+        group(L.t("Notification permanente", "Permanent notification"), BLOCK, 18);
+        RadioGroup pinned = choices(new String[]{L.t("Aucune", "None"),
+                L.t("Météo par heure", "Hourly weather"),
+                L.t("Lune (aussi sans root)", "Moon (also without root)")}, pinnedChoice());
+        note(L.t("La météo se met à jour toute seule, parfois avec un peu de retard. Android "
+                + "permet parfois de la balayer : elle revient à la mise à jour suivante.",
+                "The weather updates by itself, sometimes a little late. Android may let you "
+                + "swipe it away: it comes back at the next update."));
+        pinned.setOnCheckedChangeListener((radioGroup, id) -> {
+            int choice = id - 100;
+            Runnable apply = () -> {
+                prefs.edit().putBoolean(Config.NOTICE, choice == 2).apply();
+                setForecast(Forecast.PINNED, choice == 1);
+                showWarning();
+            };
+            if (choice == 0) {
+                apply.run();
+                return;
+            }
+            Runnable permitted = choice == 1
+                    ? () -> allowForecast(apply, () -> radioGroup.check(100 + pinnedChoice()))
+                    : apply;
+            if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(
+                    android.Manifest.permission.POST_NOTIFICATIONS)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                asking = null;
+                granted = permitted;
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},
+                        NOTIFY);
+                return;
+            }
+            permitted.run();
         });
+    }
+
+    private int pinnedChoice() {
+        return Forecast.prefs(this).getBoolean(Forecast.PINNED, false) ? 1
+                : prefs.getBoolean(Config.NOTICE, false) ? 2 : 0;
+    }
+
+    /** Asks once before the position is sent for the forecast. */
+    private void allowForecast(Runnable yes, Runnable no) {
+        if (Forecast.prefs(this).getBoolean(Forecast.ALLOWED, false)
+                || prefs.getInt(Config.ABSENT, 0) == SkyState.MODE_WEATHER) {
+            yes.run();
+            return;
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(L.t("Afficher la météo ?", "Show the weather?"))
+                .setMessage(L.t("Il faut une connexion Internet. Votre position, arrondie à environ "
+                        + "10 km, est envoyée au service Open-Meteo. Vous pouvez la désactiver à "
+                        + "tout moment.",
+                        "An Internet connection is needed. Your location, rounded to about 10 km, "
+                        + "is sent to the Open-Meteo service. You can turn it off at any time."))
+                .setNegativeButton(L.t("Non merci", "No thanks"), (d, w) -> no.run())
+                .setPositiveButton(L.t("Activer", "Turn on"), (d, w) -> {
+                    Forecast.prefs(this).edit().putBoolean(Forecast.ALLOWED, true).apply();
+                    yes.run();
+                })
+                .setOnCancelListener(d -> no.run())
+                .show();
+    }
+
+    /** Turns the weather of the widgets or of the notification on or off. */
+    private void setForecast(String key, boolean on) {
+        Forecast.prefs(this).edit().putBoolean(key, on).apply();
+        FetchJob.scheduleWeather(this);
+        Widgets.update(this);
+        Notice.update(this);
+        if (on) new Thread(() -> Forecast.refresh(getApplicationContext())).start();
     }
 
     private String dailyTime() {
@@ -745,7 +819,9 @@ public class SettingsActivity extends ScreenActivity {
             if (results.length > 0
                     && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 if (granted != null) granted.run();
-            } else if (asking != null) {
+            } else if (asking == null) {
+                recreate();
+            } else {
                 asking.setChecked(false);
                 toast(L.t("Autorisation refusée : autorisez les notifications dans les réglages d'Android.",
                         "Permission denied: allow notifications in Android settings."));
