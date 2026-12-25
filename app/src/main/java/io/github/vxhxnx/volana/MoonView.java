@@ -163,7 +163,10 @@ final class MoonView extends View {
     private final ViewTreeObserver.OnPreDrawListener watch = this::watchBar;
 
     private boolean watchBar() {
-        if (clock != null && clock.getCurrentTextColor() != color) invalidate();
+        // Nothing is drawn when the moon is replaced by nothing: no endless redraw.
+        if (clock != null && shown != SkyState.NOTHING && clock.getCurrentTextColor() != color) {
+            invalidate();
+        }
         // Status bar moon: hidden on the lock screen when that one already has its own.
         if (clock != null) {
             boolean hide = (hideOnKeyguard || LockMoon.active())
