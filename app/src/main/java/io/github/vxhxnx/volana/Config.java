@@ -28,6 +28,26 @@ final class Config {
     static final String AGENDA_TIME = "agenda_time";
     static final String RED_UNTIL = "red_until"; // red moon preview (end time)
     static final String SUN = "sun";           // sunrise and sunset times in the app
+    static final String ABSENT = "absent";     // moon not in the sky: see SkyState
+    static final String ABSENT_UNTIL = "absent_until"; // preview (end time)
+    static final String SUN_STYLE = "sun_style";   // 0 = turning rays, 1 = halo, 2 = twinkling
+    static final String MOTION = "motion";     // sun and weather: 0 = never, 1 = screen on, 2 = every minute
+    static final String SUNRISE = "sunrise";   // animation around sunrise
+    static final String SUNSET = "sunset";
+    static final String SUN_PREVIEW_UNTIL = "sun_preview_until";
+    static final String WEATHER_EVERY = "weather_every"; // 0 = 30 minutes, 1 = one hour
+    static final String WEATHER_TEMP = "weather_temp";
+    static final String WEATHER_SIZE = "weather_size";   // 0, 1, 2
+    static final String WEATHER_CODE = "weather_code";   // WMO code
+    static final String WEATHER_DEG = "weather_deg";     // degrees Celsius
+    static final String WEATHER_TIME = "weather_time";
+    static final String WEATHER_ERROR = "weather_error";
+    static final String DAILY = "daily";       // "moon of the day" notification
+    static final String DAILY_HOUR = "daily_hour";
+    static final String DAILY_MINUTE = "daily_minute";
+    static final String DAILY_SENT = "daily_sent";       // local day already notified
+    static final String MOONRISE = "moonrise"; // notification when the moon rises
+    static final String MOONRISE_SENT = "moonrise_sent"; // rise already notified
     static final int DEFAULT_SIZE = 12;
     static final int DEFAULT_TINT = 1;
     static final String EVENTS = "events";           // icon next to the moon
@@ -56,6 +76,18 @@ final class Config {
                 .putExtra(SPARKS, p.getBoolean(SPARKS, true))
                 .putExtra(SPARK_SIZE, p.getInt(SPARK_SIZE, 0))
                 .putExtra(RED_UNTIL, redUntil)
+                .putExtra(ABSENT, p.getInt(ABSENT, 0))
+                .putExtra(ABSENT_UNTIL, p.getLong(ABSENT_UNTIL, 0))
+                .putExtra(SUN_STYLE, p.getInt(SUN_STYLE, 0))
+                .putExtra(MOTION, p.getInt(MOTION, 1))
+                .putExtra(SUNRISE, p.getBoolean(SUNRISE, false))
+                .putExtra(SUNSET, p.getBoolean(SUNSET, false))
+                .putExtra(SUN_PREVIEW_UNTIL, p.getLong(SUN_PREVIEW_UNTIL, 0))
+                .putExtra(WEATHER_TEMP, p.getBoolean(WEATHER_TEMP, false))
+                .putExtra(WEATHER_SIZE, p.getInt(WEATHER_SIZE, 0))
+                .putExtra(WEATHER_CODE, p.getInt(WEATHER_CODE, 0))
+                .putExtra(WEATHER_DEG, p.getInt(WEATHER_DEG, 0))
+                .putExtra(WEATHER_TIME, p.getLong(WEATHER_TIME, 0))
                 .putExtra(LOCK_TOP, p.getBoolean(LOCK_TOP, true))
                 .putExtra(EVENTS, p.getBoolean(EVENTS, true))
                 .putExtra(COMET_UNTIL, p.getBoolean(COMETS_ON, false) ? p.getLong(COMET_UNTIL, 0) : 0);

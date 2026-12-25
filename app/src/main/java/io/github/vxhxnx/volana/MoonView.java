@@ -15,6 +15,7 @@ import android.widget.TextView;
 /** Small moon of the status bar and lock screen. */
 final class MoonView extends View {
     private static final float BURST = 5f; // seconds of animation
+    private static final float SUN_EVENT = 4f;
 
     private final TextView clock; // null outside the status bar
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -32,6 +33,11 @@ final class MoonView extends View {
     private final Paint icon = new Paint(Paint.ANTI_ALIAS_FLAG);
     private int event;
     private boolean hideOnKeyguard;
+    // What replaces the moon when it is not in the sky, and its animations.
+    private SkyState state = new SkyState();
+    private int shown = SkyState.MOON;
+    private long motionStart, sunStart;
+    private boolean sunRising;
     private int color;
     private Bitmap image;
     private double imagePhase;
@@ -66,6 +72,40 @@ final class MoonView extends View {
         this.sparks = sparks;
     }
 
+    void sky(SkyState state) {
+        this.state = state;
+    }
+
+    private static boolean animations() {
+        return android.animation.ValueAnimator.areAnimatorsEnabled();
+    }
+
+    /** Sun, stars and weather move for a few seconds. */
+    private void move() {
+        if (state.motion == 0 || !animations()) return;
+        motionStart = android.os.SystemClock.uptimeMillis();
+        invalidate();
+    }
+
+    /** Around sunrise or sunset: a short animation instead of the usual picture. */
+    private void sunEvent() {
+        if (!animations()) return;
+        long now = System.currentTimeMillis();
+        Boolean rising = state.sunEvent(now);
+        if (rising == null) return;
+        sunRising = rising;
+        sunStart = android.os.SystemClock.uptimeMillis();
+        requestLayout();
+        invalidate();
+    }
+
+    /** Seconds since the start of an animation, or -1 once it is over. */
+    private static float elapsed(long start, float length) {
+        if (start == 0) return -1;
+        float t = (android.os.SystemClock.uptimeMillis() - start) / 1000f;
+        return t < length ? t : -1;
+    }
+
     /** A few seconds of animation, at night only, then nothing moves anymore. */
     private void burst() {
         if (!anim || !Look.night(System.currentTimeMillis())) return;
@@ -78,6 +118,8 @@ final class MoonView extends View {
         if (state == SCREEN_STATE_ON) {
             post(refresh);
             burst();
+            move();
+            sunEvent();
         }
     }
 
@@ -92,8 +134,17 @@ final class MoonView extends View {
             removeCallbacks(this);
             long now = System.currentTimeMillis();
             double height = Sky.moonHeight(now);
-            setAlpha(Look.alpha(sky, height));
+            int next = now < redUntil || Sky.eclipsed(now) ? SkyState.MOON : state.show(now, height);
+            if (next != shown) {
+                shown = next;
+                requestLayout();
+            }
+            setAlpha(shown == SkyState.MOON ? Look.alpha(sky, height) : 1f);
             picture.setColorFilter(Look.lowTint(sky, height));
+            if (state.motion == 2 && shown != SkyState.MOON && getDisplay() != null
+                    && getDisplay().getState() == android.view.Display.STATE_ON) {
+                move();
+            }
             int found = events ? Events.at(now) : Events.NONE;
             if (found == Events.NONE && events && cometUntil > now) found = Events.COMET;
             if (found != event) {
@@ -103,6 +154,7 @@ final class MoonView extends View {
             invalidate();
             long wait = 60000L;
             if (redUntil > now) wait = Math.min(wait, redUntil - now + 100);
+            if (state.previewUntil > now) wait = Math.min(wait, state.previewUntil - now + 100);
             postDelayed(this, wait);
         }
     };
@@ -130,6 +182,8 @@ final class MoonView extends View {
         getViewTreeObserver().addOnPreDrawListener(watch);
         refresh.run();
         burst();
+        move();
+        sunEvent();
     }
 
     @Override protected void onDetachedFromWindow() {
@@ -156,11 +210,70 @@ final class MoonView extends View {
         boolean beside = event != Events.NONE && event != Events.SUPERMOON
                 && event != Events.MICROMOON;
         int content = beside ? Math.round(height * 1.9f) : height;
-        setMeasuredDimension(content + 2 * margin(height), height);
+        if (elapsed(sunStart, SUN_EVENT) >= 0) {
+            setMeasuredDimension(height, height);
+        } else if (shown == SkyState.MOON) {
+            setMeasuredDimension(content + 2 * margin(height), height);
+        } else if (shown == SkyState.NOTHING) {
+            setMeasuredDimension(0, height);
+        } else {
+            int side = shown == SkyState.WEATHER ? Math.round(height * state.scale()) : height;
+            float width = side;
+            if (shown == SkyState.WEATHER && state.temperature) {
+                width += side * 0.12f + temperature(side).measureText(state.degrees + "°");
+            }
+            if (beside) width += height * 0.9f;
+            setMeasuredDimension(Math.round(width), side);
+        }
+    }
+
+    private Paint temperature(int side) {
+        Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        text.setTextSize(side * 0.72f);
+        text.setColor(color == 0 ? 0xFFFFFFFF : color);
+        text.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        return text;
+    }
+
+    /** Sun, stars, horizon or weather, when the moon is not in the sky. */
+    private void drawSky(Canvas canvas, long now) {
+        float t = elapsed(motionStart, BURST);
+        int height = getHeight();
+        int side = height;
+        if (shown == SkyState.LINE) SkyArt.horizon(canvas, side, color);
+        else if (shown == SkyState.SUN) SkyArt.sun(canvas, side, state.sunStyle, t);
+        else if (shown == SkyState.LOW_SUN) SkyArt.lowSun(canvas, side, color);
+        else if (shown == SkyState.STARS) SkyArt.stars(canvas, side, color, t);
+        else if (shown == SkyState.WEATHER) {
+            SkyArt.weather(canvas, side, state.code, Sky.sunHeight(now) < 0, color, t);
+            if (state.temperature) {
+                canvas.drawText(state.degrees + "°", side * 1.12f, side * 0.76f, temperature(side));
+            }
+        }
+        if (event != Events.NONE && event != Events.SUPERMOON && event != Events.MICROMOON
+                && shown != SkyState.NOTHING) {
+            float mark = side * 0.75f;
+            EventIcons.draw(canvas, icon, event, getWidth() - mark, (side - mark) / 2f, mark);
+        }
+        if (t >= 0) postInvalidateDelayed(50);
     }
 
     @Override protected void onDraw(Canvas canvas) {
         color = clock == null ? 0xFFFFFFFF : clock.getCurrentTextColor();
+        float rise = elapsed(sunStart, SUN_EVENT);
+        if (rise >= 0) {
+            SkyArt.sunEvent(canvas, getHeight(), sunRising, Math.min(1f, rise / (SUN_EVENT - 1f)));
+            postInvalidateDelayed(50);
+            return;
+        }
+        if (sunStart != 0) { // Just finished: back to the usual picture.
+            sunStart = 0;
+            post(this::requestLayout);
+        }
+        if (shown != SkyState.MOON) {
+            drawSky(canvas, System.currentTimeMillis());
+            return;
+        }
         long now = System.currentTimeMillis();
         float t = burstStart == 0 ? -1 : (android.os.SystemClock.uptimeMillis() - burstStart) / 1000f;
         if (t >= BURST) {

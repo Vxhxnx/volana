@@ -3,8 +3,10 @@ package io.github.vxhxnx.volana;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -12,13 +14,12 @@ import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.Switch;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.util.Calendar;
 
 public class SettingsActivity extends ScreenActivity {
     private static final int LOOK = 11, AGENDA_NOTES = 12, NOTIFICATIONS = 13, LANGUAGE = 14,
-            HELP = 15;
+            HELP = 15, ABSENT = 16, ABOUT = 17;
     private static final int NOTIFY = 2, AGENDA = 3, EXPORT = 4, IMPORT = 5;
 
     private SharedPreferences prefs;
@@ -27,10 +28,13 @@ public class SettingsActivity extends ScreenActivity {
     private Switch agendaSwitch;
     private long redUntil;
     private TextView cometText;
+    private TextView weatherText;
     private TextView placeText;
     private TextView inactive;
-    private Switch noticeSwitch;
     private boolean moduleActive;
+    /** Waiting for the notification permission. */
+    private Switch asking;
+    private Runnable granted;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -68,20 +72,27 @@ public class SettingsActivity extends ScreenActivity {
         centered(format("EEEE d MMMM", now), 14, 0xFFC6CFF0);
         centered(Moon.name(p), 24, 0xFFFFFFFF);
         centered(Math.round(Moon.illumination(p) * 100) + L.t(" % éclairée", " % lit"), 15, 0xFFEBEEF8);
-        long[] moonTimes = Sky.riseSet(midnight.getTimeInMillis(), true);
-        centered(L.t("Lever ", "Rise ") + clock(moonTimes[0]) + L.t("  ·  coucher ", "  ·  set ")
-                + clock(moonTimes[1]), 14, 0xFFEBEEF8);
         centered(L.t("Prochaine pleine lune : ", "Next full moon: ")
                 + (full < 0 ? "-" : format(L.t("d MMMM 'vers' HH:mm", "d MMMM 'around' HH:mm"), full)),
                 13, 0xFFFFE0A8);
         page = home;
 
+        // Rise and set times.
+        riseSetCard(L.t("Lune", "Moon"), Sky.riseSet(midnight.getTimeInMillis(), true));
+        Switch sun = toggle(L.t("Afficher le soleil", "Show the sun"), Config.SUN, false);
+        page = home;
+        View sunCard = riseSetCard(L.t("Soleil", "Sun"),
+                Sky.riseSet(midnight.getTimeInMillis(), false));
+        sunCard.setVisibility(sun.isChecked() ? View.VISIBLE : View.GONE);
+        sun.setOnCheckedChangeListener((b, checked) -> {
+            prefs.edit().putBoolean(Config.SUN, checked).apply();
+            sunCard.setVisibility(checked ? View.VISIBLE : View.GONE);
+        });
+        page = home;
+
         group(null, 0xFF000000, 18);
         placeText = text("", 15);
         showPlace();
-        long[] sunTimes = Sky.riseSet(midnight.getTimeInMillis(), false);
-        text(L.t("Soleil : ", "Sun: ") + clock(sunTimes[0]) + " – " + clock(sunTimes[1]), 13)
-                .setTextColor(MUTED);
         button(page, L.t("Utiliser ma position (GPS)", "Use my location (GPS)"), this::locate);
         button(page, L.t("Saisir ma position", "Enter my location"), this::typePlace);
         page = home;
@@ -159,16 +170,20 @@ public class SettingsActivity extends ScreenActivity {
         row(L.t("Barre d'état", "Status bar"), L.t("Position, taille, écran verrouillé",
                 "Position, size, lock screen"), BAR, true, false);
         row(L.t("Apparence", "Appearance"), L.t("Style, teinte, halo, étoiles",
-                "Style, tint, halo, stars"), LOOK, false, true);
+                "Style, tint, halo, stars"), LOOK, false, false);
+        row(L.t("Lune absente", "Moon not up"), L.t("Horizon, ciel, météo, soleil",
+                "Horizon, sky, weather, sun"), ABSENT, false, true);
         header(L.t("Mes données", "My data"));
         row(L.t("Agenda et notes", "Calendar and notes"), L.t("Calendrier Volana, export, import",
                 "Volana calendar, export, import"), AGENDA_NOTES, true, false);
-        row("Notifications", L.t("Lune en notification, sans root",
-                "Moon as a notification, no root"), NOTIFICATIONS, false, true);
+        row("Notifications", L.t("Lune du jour, lever, sans root",
+                "Moon of the day, moonrise, no root"), NOTIFICATIONS, false, true);
         header(L.t("Application", "App"));
         row("Langue / Language", L.en ? "English" : "Français", LANGUAGE, true, false);
         row(L.t("Aide", "Help"), L.t("Redémarrer l'interface, journal",
-                "Restart System UI, debug log"), HELP, false, true);
+                "Restart System UI, debug log"), HELP, false, false);
+        row(L.t("À propos", "About"), L.t("Auteur, licence, vie privée",
+                "Author, licence, privacy"), ABOUT, false, true);
 
         newScreen(BAR, "‹  " + L.t("Barre d'état", "Status bar"));
         LinearLayout sub = page;
@@ -248,22 +263,9 @@ public class SettingsActivity extends ScreenActivity {
                         .addCategory(android.content.Intent.CATEGORY_OPENABLE)
                         .setType("*/*"), IMPORT));
 
-        newScreen(NOTIFICATIONS, "‹  Notifications");
-        group(null, BLOCK, 18);
-        noticeSwitch = toggle(L.t("Lune en notification (sans root)",
-                "Moon as a notification (no root)"), Config.NOTICE, false);
-        noticeSwitch.setOnCheckedChangeListener((b, checked) -> {
-            if (checked && android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(
-                    android.Manifest.permission.POST_NOTIFICATIONS)
-                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},
-                        NOTIFY);
-                return;
-            }
-            setNotice(checked);
-        });
-        note(L.t("La phase du jour en blanc dans la barre d'état, place choisie par Android.",
-                "Today's phase in white in the status bar, placed by Android."));
+        notificationsScreen();
+        absentScreen();
+        aboutScreen();
 
         newScreen(LANGUAGE, "‹  Langue / Language");
         group(null, BLOCK, 18);
@@ -315,6 +317,8 @@ public class SettingsActivity extends ScreenActivity {
         Widgets.update(this);
         Notice.update(this);
         FetchJob.schedule(this);
+        FetchJob.scheduleWeather(this);
+        if (now - prefs.getLong(Config.WEATHER_TIME, 0) > 1800000L) fetchWeather();
         if (now - prefs.getLong(Config.AGENDA_TIME, 0) > 12 * 3600000L) syncAgenda();
         if (prefs.getBoolean(Config.COMETS_ON, false)
                 && now - prefs.getLong(Config.COMETS_TIME, 0) > 12 * 3600000L) {
@@ -322,8 +326,314 @@ public class SettingsActivity extends ScreenActivity {
         }
     }
 
+    private View riseSetCard(String title, long[] times) {
+        group(null, 0xFF101424, 16);
+        LinearLayout card = page;
+        text(title, 18);
+        LinearLayout columns = new LinearLayout(this);
+        String[] values = {L.t("Lever", "Rise") + "\n" + clock(times[0]),
+                L.t("Coucher", "Set") + "\n" + clock(times[1])};
+        for (String value : values) {
+            TextView view = new TextView(this);
+            view.setText(value);
+            view.setTextSize(19);
+            view.setGravity(Gravity.CENTER);
+            view.setPadding(0, dp(6), 0, dp(6));
+            columns.addView(view, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        card.addView(columns);
+        return card;
+    }
+
     private String clock(long time) {
         return time < 0 ? "—" : format("HH:mm", time);
+    }
+
+    private void notificationsScreen() {
+        newScreen(NOTIFICATIONS, "‹  Notifications");
+        LinearLayout sub = page;
+        group(null, BLOCK, 18);
+        Switch daily = toggle(L.t("La lune du jour", "Moon of the day"), Config.DAILY, false);
+        note(L.t("Une notification par jour, qu'on peut effacer. Elle peut avoir un peu de retard.",
+                "One notification a day, can be swiped away. It may be a little late."));
+        Button[] time = new Button[1];
+        time[0] = pill(dailyTime(), () -> new android.app.TimePickerDialog(this, (picker, h, m) -> {
+            prefs.edit().putInt(Config.DAILY_HOUR, h).putInt(Config.DAILY_MINUTE, m).apply();
+            time[0].setText(dailyTime());
+            startDaily(prefs.getBoolean(Config.DAILY, false));
+        }, prefs.getInt(Config.DAILY_HOUR, 18), prefs.getInt(Config.DAILY_MINUTE, 0), true).show());
+        page.addView(time[0], new LinearLayout.LayoutParams(-1, dp(46)));
+        notifying(daily, this::startDaily);
+
+        page = sub;
+        group(null, BLOCK, 18);
+        Switch rise = toggle(L.t("Me prévenir au lever de la lune",
+                "Tell me when the moon rises"), Config.MOONRISE, false);
+        note(L.t("Une notification silencieuse.", "A silent notification."));
+        notifying(rise, on -> {
+            prefs.edit().putBoolean(Config.MOONRISE, on)
+                    .putLong(Config.MOONRISE_SENT, System.currentTimeMillis() - 600000L).apply();
+            Notice.update(this);
+        });
+
+        page = sub;
+        group(null, BLOCK, 18);
+        Switch notice = toggle(L.t("Lune en notification (sans root)",
+                "Moon as a notification (no root)"), Config.NOTICE, false);
+        note(L.t("La phase du jour en blanc dans la barre d'état, place choisie par Android.",
+                "Today's phase in white in the status bar, placed by Android."));
+        notifying(notice, on -> {
+            prefs.edit().putBoolean(Config.NOTICE, on).apply();
+            Notice.update(this);
+            showWarning();
+        });
+    }
+
+    private String dailyTime() {
+        return L.t("Heure : ", "Time: ") + String.format(java.util.Locale.ROOT, "%02d:%02d",
+                prefs.getInt(Config.DAILY_HOUR, 18), prefs.getInt(Config.DAILY_MINUTE, 0));
+    }
+
+    /** A time already past today starts tomorrow. */
+    private void startDaily(boolean on) {
+        Calendar time = Calendar.getInstance(Sky.ZONE);
+        int today = Notice.day(time);
+        time.set(Calendar.HOUR_OF_DAY, prefs.getInt(Config.DAILY_HOUR, 18));
+        time.set(Calendar.MINUTE, prefs.getInt(Config.DAILY_MINUTE, 0));
+        prefs.edit().putBoolean(Config.DAILY, on).putInt(Config.DAILY_SENT,
+                time.getTimeInMillis() <= System.currentTimeMillis() ? today : 0).apply();
+        Notice.update(this);
+    }
+
+    /** A switch that needs the notification permission. */
+    private void notifying(Switch button, java.util.function.Consumer<Boolean> set) {
+        button.setOnCheckedChangeListener((b, checked) -> {
+            if (checked && android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(
+                    android.Manifest.permission.POST_NOTIFICATIONS)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                asking = button;
+                granted = () -> set.accept(true);
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},
+                        NOTIFY);
+                return;
+            }
+            set.accept(checked);
+            if (checked && !getSystemService(android.app.NotificationManager.class)
+                    .areNotificationsEnabled()) {
+                toast(L.t("Les notifications de Volana sont désactivées dans Android : activez-les.",
+                        "Volana notifications are turned off in Android: turn them on."));
+            }
+        });
+    }
+
+    private void absentScreen() {
+        newScreen(ABSENT, "‹  " + L.t("Lune absente", "Moon not up"));
+        LinearLayout sub = page;
+        note(L.t("Avec le module (root) : barre d'état et écran verrouillé. "
+                + "L'application et les widgets montrent toujours la lune.",
+                "With the module (root): status bar and lock screen. "
+                + "The app and the widgets always show the moon."));
+        group(L.t("Quand la lune n'est pas dans le ciel", "When the moon is not up"), BLOCK, 18);
+        RadioGroup modes = choices(new String[]{L.t("La garder visible", "Keep it visible"),
+                L.t("Ne rien afficher", "Show nothing"),
+                L.t("Un trait d'horizon", "A horizon line"),
+                L.t("Ciel vivant : soleil ou étoiles", "Living sky: sun or stars"),
+                L.t("La météo (Internet)", "The weather (Internet)")},
+                prefs.getInt(Config.ABSENT, 0));
+        button(page, L.t("Aperçu « lune absente » (30 s)", "“Moon not up” preview (30 s)"), () -> {
+            if (prefs.getInt(Config.ABSENT, 0) == SkyState.MODE_MOON) {
+                toast(L.t("Choisissez d'abord autre chose que « La garder visible ».",
+                        "First choose something else than “Keep it visible”."));
+                return;
+            }
+            prefs.edit().putLong(Config.ABSENT_UNTIL, System.currentTimeMillis() + 30000).apply();
+            send();
+            toast(L.t("Regardez la barre d'état pendant 30 secondes.",
+                    "Look at the status bar for 30 seconds."));
+        });
+
+        page = sub;
+        group(L.t("Météo", "Weather"), BLOCK, 18);
+        View weatherBlock = page;
+        View weatherTitle = ((LinearLayout) sub).getChildAt(sub.indexOfChild(page) - 1);
+        note(L.t("Actualiser toutes les :", "Refresh every:"));
+        RadioGroup every = choices(new String[]{L.t("30 minutes", "30 minutes"),
+                L.t("1 heure", "1 hour")}, prefs.getInt(Config.WEATHER_EVERY, 0));
+        every.setOnCheckedChangeListener((g, id) -> {
+            prefs.edit().putInt(Config.WEATHER_EVERY, id - 100).apply();
+            FetchJob.scheduleWeather(this);
+        });
+        look(L.t("Afficher la température", "Show the temperature"), Config.WEATHER_TEMP, false);
+        note(L.t("Taille :", "Size:"));
+        radios(new String[]{L.t("Petite", "Small"), L.t("Moyenne", "Medium"),
+                L.t("Grande", "Large")}, Config.WEATHER_SIZE, 0);
+        weatherText = text("", 14);
+        button(page, L.t("Actualiser la météo", "Refresh the weather"), this::fetchWeather);
+        note("Weather data by Open-Meteo.com (CC BY 4.0)");
+        showWeather();
+        Runnable visibility = () -> {
+            int wanted = prefs.getInt(Config.ABSENT, 0) == SkyState.MODE_WEATHER
+                    ? View.VISIBLE : View.GONE;
+            weatherBlock.setVisibility(wanted);
+            weatherTitle.setVisibility(wanted);
+        };
+        visibility.run();
+
+        modes.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
+            private void choose(int mode) {
+                prefs.edit().putInt(Config.ABSENT, mode).apply();
+                send();
+                FetchJob.scheduleWeather(SettingsActivity.this);
+                visibility.run();
+                if (mode == SkyState.MODE_WEATHER) fetchWeather();
+            }
+
+            @Override public void onCheckedChanged(RadioGroup group, int id) {
+                int mode = id - 100, before = prefs.getInt(Config.ABSENT, 0);
+                if (mode == before) return;
+                if (mode != SkyState.MODE_WEATHER) {
+                    choose(mode);
+                    return;
+                }
+                new android.app.AlertDialog.Builder(SettingsActivity.this)
+                        .setTitle(L.t("Afficher la météo ?", "Show the weather?"))
+                        .setMessage(L.t("Il faut une connexion Internet. Votre position, arrondie "
+                                + "à environ 10 km, est envoyée au service Open-Meteo. Vous pouvez "
+                                + "la désactiver à tout moment.",
+                                "An Internet connection is needed. Your location, rounded to about "
+                                + "10 km, is sent to the Open-Meteo service. You can turn it off "
+                                + "at any time."))
+                        .setNegativeButton(L.t("Non merci", "No thanks"),
+                                (d, w) -> group.check(100 + before))
+                        .setPositiveButton(L.t("Activer", "Turn on"), (d, w) -> choose(mode))
+                        .setOnCancelListener(d -> group.check(100 + before))
+                        .show();
+            }
+        });
+
+        page = sub;
+        group(L.t("Style du soleil", "Sun style"), BLOCK, 18);
+        radios(new String[]{L.t("A. Rayons qui tournent", "A. Turning rays"),
+                L.t("B. Halo qui respire", "B. Breathing halo"),
+                L.t("C. Rayons qui scintillent", "C. Twinkling rays")}, Config.SUN_STYLE, 0);
+        page = sub;
+        group(L.t("Animer le soleil et la météo", "Animate the sun and the weather"), BLOCK, 18);
+        radios(new String[]{L.t("Jamais", "Never"),
+                L.t("À l'allumage de l'écran", "When the screen turns on"),
+                L.t("Toutes les minutes (écran allumé)", "Every minute (screen on)")},
+                Config.MOTION, 1);
+        page = sub;
+        group(L.t("Lever et coucher du soleil", "Sunrise and sunset"), BLOCK, 18);
+        look(L.t("Animation au lever", "Sunrise animation"), Config.SUNRISE, false);
+        look(L.t("Animation au coucher", "Sunset animation"), Config.SUNSET, false);
+        note(L.t("Quelques secondes à l'allumage de l'écran, dans le quart d'heure autour.",
+                "A few seconds when the screen turns on, within a quarter of an hour."));
+        button(page, L.t("Aperçu du lever", "Sunrise preview"), () -> {
+            prefs.edit().putLong(Config.SUN_PREVIEW_UNTIL,
+                    System.currentTimeMillis() + 3000).apply();
+            send();
+        });
+    }
+
+    private void fetchWeather() {
+        if (prefs.getInt(Config.ABSENT, 0) != SkyState.MODE_WEATHER) return;
+        weatherText.setText(L.t("Recherche de la météo…", "Getting the weather…"));
+        new Thread(() -> {
+            Weather.fetch(getApplicationContext());
+            runOnUiThread(this::showWeather);
+        }).start();
+    }
+
+    private void showWeather() {
+        long time = prefs.getLong(Config.WEATHER_TIME, 0);
+        String value = time == 0 ? L.t("Pas encore de météo.", "No weather yet.")
+                : L.t("Dernière météo : ", "Last weather: ") + prefs.getInt(Config.WEATHER_DEG, 0)
+                + "°, " + format("HH:mm", time);
+        String error = prefs.getString(Config.WEATHER_ERROR, null);
+        if (error != null) value += L.t("\nDernier essai impossible : ", "\nLast try failed: ") + error;
+        weatherText.setText(value);
+    }
+
+    private void aboutScreen() {
+        newScreen(ABOUT, "‹  " + L.t("À propos", "About"));
+        LinearLayout sub = page;
+        group(null, 0xFF445273, 30);
+        centered("Volana", 24, 0xFFFFFFFF);
+        String version = "";
+        try {
+            version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {
+            // The version stays empty.
+        }
+        centered("Version " + version, 14, 0xFFC6CFF0);
+        centered(L.t("Créée par Van Gray", "Made by Van Gray"), 14, 0xFFC6CFF0);
+
+        card(sub, L.t("Code source", "Source code"), "github.com/Vxhxnx/volana");
+        button(page, L.t("Ouvrir", "Open"), () -> open("https://github.com/Vxhxnx/volana"));
+        card(sub, L.t("Licence", "Licence"), L.t("Logiciel libre, GPL-3.0 : chacun peut l'utiliser, "
+                + "le modifier et le partager sous la même licence. Sans garantie.",
+                "Free software, GPL-3.0: anyone may use, change and share it under the same "
+                + "licence. No warranty."));
+        card(sub, L.t("Image de la lune", "Moon image"), L.t("Dérivée de la carte de Stellarium, "
+                + "par Ruslan Kabatsayev, données NASA LRO. CC BY-SA 4.0.",
+                "Derived from the Stellarium map by Ruslan Kabatsayev, NASA LRO data. "
+                + "CC BY-SA 4.0."));
+        card(sub, L.t("Calculs et données", "Computations and data"),
+                L.t("Formules de Jean Meeus, éléments planétaires NASA JPL, comètes COBS "
+                + "(cobs.si), météo Open-Meteo.com (CC BY 4.0).",
+                "Formulas by Jean Meeus, NASA JPL planetary elements, comets from COBS "
+                + "(cobs.si), weather from Open-Meteo.com (CC BY 4.0)."));
+        card(sub, "Contact", "Telegram : @van_gray");
+        button(page, L.t("Écrire", "Write"), () -> open("https://t.me/van_gray"));
+        card(sub, L.t("Vie privée", "Privacy"), L.t("Pas de compte, pas de publicité, pas de "
+                + "pistage.", "No account, no ads, no tracking."));
+        topic("Position", L.t("Gardée sur le téléphone. Utilisée pour les heures de lever et de "
+                + "coucher.", "Kept on the phone. Used for rise and set times."));
+        topic(L.t("Comètes, si activées", "Comets, if on"), L.t("Position arrondie au degré, "
+                + "envoyée à cobs.si.", "Location rounded to the degree, sent to cobs.si."));
+        topic(L.t("Météo, si activée", "Weather, if on"), L.t("Position arrondie à environ 10 km, "
+                + "envoyée à Open-Meteo.", "Location rounded to about 10 km, sent to Open-Meteo."));
+        topic(L.t("Agenda, si activé", "Calendar, if on"), L.t("Calendrier local sur le téléphone. "
+                + "Les autres applications d'agenda peuvent le voir.",
+                "A local calendar on the phone. Other calendar apps can see it."));
+        topic("Notes", L.t("Gardées sur le téléphone. Elles en sortent si vous les exportez, les "
+                + "ajoutez à un agenda en ligne, ou via la sauvegarde Android.",
+                "Kept on the phone. They leave it if you export them, add them to an online "
+                + "calendar, or through Android backup."));
+        topic(L.t("Journal de débogage", "Debug log"), L.t("Envoyé seulement si vous le partagez. "
+                + "Sans votre position.", "Sent only if you share it. Without your location."));
+    }
+
+    private void card(LinearLayout screenPage, String title, String value) {
+        page = screenPage;
+        group(null, BLOCK, 18);
+        text(title, 15).setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        note(value);
+    }
+
+    private void topic(String title, String value) {
+        TextView view = text(title, 14);
+        view.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        view.setPadding(0, dp(10), 0, 0);
+        note(value);
+    }
+
+    private void open(String address) {
+        try {
+            startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                    Uri.parse(address)));
+        } catch (android.content.ActivityNotFoundException e) {
+            toast(address);
+        }
+    }
+
+    private RadioGroup choices(String[] labels, int checked) {
+        RadioGroup group = new RadioGroup(this);
+        group.setSaveFromParentEnabled(false);
+        for (int i = 0; i < labels.length; i++) group.addView(radio(labels[i], 100 + i));
+        group.check(100 + checked);
+        page.addView(group);
+        return group;
     }
 
     @Override protected void onResume() {
@@ -409,17 +719,6 @@ public class SettingsActivity extends ScreenActivity {
         });
     }
 
-    private void setNotice(boolean on) {
-        prefs.edit().putBoolean(Config.NOTICE, on).apply();
-        Notice.update(this);
-        showWarning();
-        if (on && !getSystemService(android.app.NotificationManager.class)
-                .areNotificationsEnabled()) {
-            toast(L.t("Les notifications de Volana sont désactivées dans Android : activez-les.",
-                    "Volana notifications are turned off in Android: turn them on."));
-        }
-    }
-
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) {
         if (code == AGENDA) {
             if (Agenda.allowed(this)) {
@@ -434,9 +733,9 @@ public class SettingsActivity extends ScreenActivity {
         if (code == NOTIFY) {
             if (results.length > 0
                     && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                setNotice(true);
-            } else {
-                noticeSwitch.setChecked(false);
+                if (granted != null) granted.run();
+            } else if (asking != null) {
+                asking.setChecked(false);
                 toast(L.t("Autorisation refusée : autorisez les notifications dans les réglages d'Android.",
                         "Permission denied: allow notifications in Android settings."));
             }

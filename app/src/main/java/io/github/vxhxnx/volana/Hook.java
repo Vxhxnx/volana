@@ -37,7 +37,7 @@ public class Hook implements IXposedHookLoadPackage {
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
         if (!SYSTEMUI.equals(lpparam.packageName)) return;
-        log("Volana 2.3: chargé dans System UI");
+        log("Volana 2.4: chargé dans System UI");
         try {
             XposedHelpers.findAndHookMethod(
                     "com.android.systemui.statusbar.policy.Clock", lpparam.classLoader,
@@ -244,6 +244,7 @@ public class Hook implements IXposedHookLoadPackage {
         moon.options(Look.sky(p), p.getBoolean(Config.HALO, false),
                 p.getBoolean(Config.ANIM, true), p.getBoolean(Config.SPARKS, true),
                 p.getInt(Config.SPARK_SIZE, 0));
+        moon.sky(new SkyState(p));
         return moon;
     }
 
@@ -341,6 +342,19 @@ public class Hook implements IXposedHookLoadPackage {
                         .putLong(Config.RED_UNTIL, i.getLongExtra(Config.RED_UNTIL, 0))
                         .putBoolean(Config.EVENTS, i.getBooleanExtra(Config.EVENTS, true))
                         .putLong(Config.COMET_UNTIL, i.getLongExtra(Config.COMET_UNTIL, 0))
+                        .putInt(Config.ABSENT, i.getIntExtra(Config.ABSENT, 0))
+                        .putLong(Config.ABSENT_UNTIL, i.getLongExtra(Config.ABSENT_UNTIL, 0))
+                        .putInt(Config.SUN_STYLE, i.getIntExtra(Config.SUN_STYLE, 0))
+                        .putInt(Config.MOTION, i.getIntExtra(Config.MOTION, 1))
+                        .putBoolean(Config.SUNRISE, i.getBooleanExtra(Config.SUNRISE, false))
+                        .putBoolean(Config.SUNSET, i.getBooleanExtra(Config.SUNSET, false))
+                        .putLong(Config.SUN_PREVIEW_UNTIL,
+                                i.getLongExtra(Config.SUN_PREVIEW_UNTIL, 0))
+                        .putBoolean(Config.WEATHER_TEMP, i.getBooleanExtra(Config.WEATHER_TEMP, false))
+                        .putInt(Config.WEATHER_SIZE, i.getIntExtra(Config.WEATHER_SIZE, 0))
+                        .putInt(Config.WEATHER_CODE, i.getIntExtra(Config.WEATHER_CODE, 0))
+                        .putInt(Config.WEATHER_DEG, i.getIntExtra(Config.WEATHER_DEG, 0))
+                        .putLong(Config.WEATHER_TIME, i.getLongExtra(Config.WEATHER_TIME, 0))
                         .commit();
                 if (i.hasExtra(Config.LAT)) {
                     prefs(c).edit().putFloat(Config.LAT, i.getFloatExtra(Config.LAT, 0))

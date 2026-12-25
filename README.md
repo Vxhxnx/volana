@@ -23,7 +23,7 @@ Shows the **real moon phase in your status bar**, **with or without root**.
 
 **Install with root:** install the APK, enable Volana in LSPosed/Vector for *System UI*, restart System UI, then choose your location in the app.
 
-**Privacy:** your location stays on the phone. Only if you turn comet search on, it is sent to [cobs.si](https://cobs.si) rounded to the degree. The debug log never contains it.
+**Privacy:** your location stays on the phone. Only if you turn comet search on, it is sent to [cobs.si](https://cobs.si) rounded to the degree; only if you choose the weather, it is sent to [Open-Meteo](https://open-meteo.com) rounded to about 10 km. The debug log never contains it.
 
 **Never look at a solar eclipse without certified eclipse glasses.** Times are approximate.
 
@@ -46,7 +46,7 @@ Affiche la **vraie phase de la lune dans la barre d'état**, **avec ou sans root
 
 **Installation avec root :** installer l'APK, activer Volana dans LSPosed/Vector pour *l'interface système*, redémarrer l'interface, puis choisir sa position dans l'appli.
 
-**Vie privée :** la position reste sur le téléphone. Elle n'est envoyée à [cobs.si](https://cobs.si), arrondie au degré, que si vous activez la recherche des comètes. Le journal de débogage ne la contient jamais.
+**Vie privée :** la position reste sur le téléphone. Elle n'est envoyée à [cobs.si](https://cobs.si), arrondie au degré, que si vous activez la recherche des comètes, ou à [Open-Meteo](https://open-meteo.com), arrondie à environ 10 km, que si vous choisissez la météo. Le journal de débogage ne la contient jamais.
 
 **Ne regardez jamais une éclipse de soleil sans lunettes spéciales.** Les heures sont approximatives.
 
@@ -55,6 +55,7 @@ Affiche la **vraie phase de la lune dans la barre d'état**, **avec ou sans root
 - Moon image: derived (cropped, projected, converted to grayscale) from the Moon map of [Stellarium](https://github.com/Stellarium/stellarium), by Ruslan Kabatsayev from NASA LRO data, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - Astronomy: formulas after Jean Meeus, *Astronomical Algorithms*; planetary elements from NASA JPL.
 - Comets: [COBS](https://cobs.si).
+- Weather: [Open-Meteo](https://open-meteo.com), CC BY 4.0.
 
 ## License
 

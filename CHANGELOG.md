@@ -1,6 +1,11 @@
 ## Volana 2.4
 
-- Nouvelle interface : Accueil, Ciel et Réglages rangés par catégorie / New interface: Home, Sky and Settings sorted by category.
+- Nouvelle interface : Accueil, Ciel et Réglages.
+- Cartes Lune et Soleil (lever et coucher), soleil au choix.
+- Lune absente, au choix : visible, rien, horizon, ciel vivant ou météo (Open-Meteo, facultative).
+- Soleil en trois styles, animations de lever et de coucher.
+- Notifications facultatives : la lune du jour et le lever de la lune.
+- Écran À propos.
 
 ## Volana 2.3
 

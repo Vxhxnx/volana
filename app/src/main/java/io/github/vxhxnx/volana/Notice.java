@@ -25,9 +25,142 @@ public final class Notice extends BroadcastReceiver {
     private static final int ID = 1;
     private static final long HOUR = 3600000L;
 
-    /** Boot, app update, time change and hourly reminder. */
+    private static final String DAILY = "io.github.vxhxnx.volana.DAILY";
+    private static final String RISE = "io.github.vxhxnx.volana.RISE";
+    private static final int DAILY_ID = 2, RISE_ID = 3;
+
+    /** Boot, app update, time change, hourly reminder and the two dated notifications. */
     @Override public void onReceive(Context context, Intent intent) {
+        try {
+            if (DAILY.equals(intent.getAction())) daily(context);
+            else if (RISE.equals(intent.getAction())) moonrise(context);
+        } catch (Exception e) {
+            android.util.Log.w("Volana", "notification", e);
+        }
         update(context);
+    }
+
+    private static SharedPreferences load(Context context) {
+        SharedPreferences p = context.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE);
+        L.en = p.getBoolean(Config.ENGLISH, false);
+        Place.load(p);
+        return p;
+    }
+
+    private static Calendar today(int hour, int minute, int plusDays) {
+        Calendar c = Calendar.getInstance(Sky.ZONE);
+        c.add(Calendar.DATE, plusDays);
+        c.set(Calendar.HOUR_OF_DAY, hour);
+        c.set(Calendar.MINUTE, minute);
+        c.set(Calendar.SECOND, 0);
+        c.set(Calendar.MILLISECOND, 0);
+        return c;
+    }
+
+    /** Identifies a local day, for "already notified today". */
+    static int day(Calendar c) {
+        return c.get(Calendar.YEAR) * 1000 + c.get(Calendar.DAY_OF_YEAR);
+    }
+
+    /** The next moonrise not yet notified (one missed by less than an hour still counts). */
+    private static long nextRise(SharedPreferences p, long now) {
+        long sent = p.getLong(Config.MOONRISE_SENT, 0);
+        for (int i = 0; i < 3; i++) {
+            long rise = Sky.riseSet(today(0, 0, i).getTimeInMillis(), true)[0];
+            if (rise >= 0 && rise > sent + 600000L && rise > now - HOUR) return rise;
+        }
+        return -1;
+    }
+
+    private static PendingIntent alarm(Context context, String action) {
+        return PendingIntent.getBroadcast(context, 0,
+                new Intent(context, Notice.class).setAction(action), PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static void schedule(Context context, SharedPreferences p) {
+        AlarmManager alarms = context.getSystemService(AlarmManager.class);
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        long now = System.currentTimeMillis();
+        if (p.getBoolean(Config.DAILY, false)) {
+            int hour = p.getInt(Config.DAILY_HOUR, 18), minute = p.getInt(Config.DAILY_MINUTE, 0);
+            Calendar next = today(hour, minute, 0);
+            if (p.getInt(Config.DAILY_SENT, 0) == day(next)
+                    || now > next.getTimeInMillis() + 3 * HOUR) {
+                next = today(hour, minute, 1);
+            }
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,
+                    Math.max(next.getTimeInMillis(), now + 1000), alarm(context, DAILY));
+        } else {
+            alarms.cancel(alarm(context, DAILY));
+            manager.cancel(DAILY_ID);
+        }
+        long rise = p.getBoolean(Config.MOONRISE, false) ? nextRise(p, now) : -1;
+        if (rise >= 0) {
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,
+                    Math.max(rise, now + 1000), alarm(context, RISE));
+        } else {
+            alarms.cancel(alarm(context, RISE));
+            manager.cancel(RISE_ID);
+        }
+    }
+
+    private static void daily(Context context) throws java.io.IOException {
+        SharedPreferences p = load(context);
+        Calendar midnight = today(0, 0, 0);
+        if (!p.getBoolean(Config.DAILY, false)
+                || p.getInt(Config.DAILY_SENT, 0) == day(midnight)) {
+            return;
+        }
+        p.edit().putInt(Config.DAILY_SENT, day(midnight)).apply();
+        long now = System.currentTimeMillis();
+        double phase = Moon.phase(now);
+        String name = Moon.name(phase).toLowerCase(L.locale());
+        String text = Math.round(Moon.illumination(phase) * 100) + L.t(" % éclairée", " % lit");
+        long rise = Sky.riseSet(midnight.getTimeInMillis(), true)[0];
+        if (rise >= 0) text += L.t(" · lever à ", " · rises at ") + hour(rise);
+        long night = Events.upcoming(now);
+        int event = Events.of(night);
+        if (event != Events.NONE) text += "\n✦ " + Events.name(night, event);
+        post(context, p, DAILY_ID, "daily", L.t("La lune du jour", "Moon of the day"),
+                NotificationManager.IMPORTANCE_DEFAULT,
+                L.t("Ce soir : ", "Tonight: ") + name, text, phase);
+    }
+
+    private static void moonrise(Context context) throws java.io.IOException {
+        SharedPreferences p = load(context);
+        long now = System.currentTimeMillis();
+        if (!p.getBoolean(Config.MOONRISE, false)) return;
+        long rise = nextRise(p, now);
+        if (rise < 0 || rise > now + 600000L) return;
+        p.edit().putLong(Config.MOONRISE_SENT, rise).apply();
+        double phase = Moon.phase(now);
+        post(context, p, RISE_ID, "rise", L.t("Lever de la lune", "Moonrise"),
+                NotificationManager.IMPORTANCE_LOW,
+                L.t("La lune se lève", "The moon is rising"),
+                Moon.name(phase) + ", " + Math.round(Moon.illumination(phase) * 100) + " %", phase);
+    }
+
+    /** A notification that can be swiped away, with the moon in color. */
+    private static void post(Context context, SharedPreferences p, int id, String channel,
+                             String channelName, int importance, String title, String text,
+                             double phase) throws java.io.IOException {
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        manager.createNotificationChannel(new NotificationChannel(channel, channelName, importance));
+        int style = p.getInt(Config.STYLE, 0);
+        Bitmap moon = MoonRender.render(MoonView.loadTexture(context), 192, phase, Sky.south(),
+                p.getInt(Config.TINT, Config.DEFAULT_TINT), style > 0 ? style : MoonPixels.BRIGHT,
+                false);
+        manager.notify(id, new Notification.Builder(context, channel)
+                .setSmallIcon(Icon.createWithBitmap(icon(phase, Sky.south())))
+                .setLargeIcon(moon)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setContentIntent(PendingIntent.getActivity(context, 0,
+                        new Intent(context, SettingsActivity.class), PendingIntent.FLAG_IMMUTABLE))
+                .setAutoCancel(true)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .build());
     }
 
     static void update(Context context) {
@@ -35,6 +168,9 @@ public final class Notice extends BroadcastReceiver {
             SharedPreferences p = context.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE);
             NotificationManager manager = context.getSystemService(NotificationManager.class);
             AlarmManager alarms = context.getSystemService(AlarmManager.class);
+            L.en = p.getBoolean(Config.ENGLISH, false);
+            Place.load(p);
+            schedule(context, p);
             PendingIntent again = PendingIntent.getBroadcast(context, 0,
                     new Intent(context, Notice.class), PendingIntent.FLAG_IMMUTABLE);
             if (!p.getBoolean(Config.NOTICE, false)) {
@@ -42,8 +178,6 @@ public final class Notice extends BroadcastReceiver {
                 alarms.cancel(again);
                 return;
             }
-            L.en = p.getBoolean(Config.ENGLISH, false);
-            Place.load(p);
             manager.createNotificationChannel(new NotificationChannel(CHANNEL,
                     L.t("Lune", "Moon"), NotificationManager.IMPORTANCE_LOW));
             manager.notify(ID, build(context, p));

@@ -28,7 +28,8 @@ final class Place {
 
     static void save(SharedPreferences p, double lat, double lon) {
         p.edit().putFloat(Config.LAT, (float) lat).putFloat(Config.LON, (float) lon)
-                .remove(Config.COMETS).putLong(Config.COMETS_TIME, 0).apply();
+                .remove(Config.COMETS).putLong(Config.COMETS_TIME, 0)
+                .putLong(Config.WEATHER_TIME, 0).apply();
         apply((float) lat, (float) lon);
     }
 

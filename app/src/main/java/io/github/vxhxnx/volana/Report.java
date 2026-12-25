@@ -32,6 +32,9 @@ final class Report {
                 .append(" offset=").append(p.getInt(Config.OFFSET, 0))
                 .append(" lock=").append(p.getBoolean(Config.LOCK_TOP, true))
                 .append(" events=").append(p.getBoolean(Config.EVENTS, true))
+                .append("\nabsent=").append(p.getInt(Config.ABSENT, 0))
+                .append(" motion=").append(p.getInt(Config.MOTION, 1))
+                .append(" weather=").append(p.getString(Config.WEATHER_ERROR, "ok"))
                 .append("\ngps: allowed=").append(Locator.allowed(context))
                 .append(' ').append(Locator.trace)
                 .append("\n\n");

@@ -6,10 +6,30 @@ import android.app.job.JobScheduler;
 import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.SharedPreferences;
 
 /** Looks for comets once a day, when there is a network. */
 public class FetchJob extends JobService {
-    private static final int ID = 1;
+    private static final int ID = 1, WEATHER = 2;
+
+    /** Periodic weather, only while the weather is chosen. */
+    static void scheduleWeather(Context context) {
+        SharedPreferences p = context.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE);
+        JobScheduler scheduler = context.getSystemService(JobScheduler.class);
+        if (p.getInt(Config.ABSENT, 0) != SkyState.MODE_WEATHER) {
+            scheduler.cancel(WEATHER);
+            return;
+        }
+        long period = p.getInt(Config.WEATHER_EVERY, 0) == 1 ? 3600000L : 1800000L;
+        JobInfo pending = scheduler.getPendingJob(WEATHER);
+        if (pending != null && pending.getIntervalMillis() == period) return;
+        scheduler.schedule(new JobInfo.Builder(WEATHER,
+                new ComponentName(context, FetchJob.class))
+                .setPeriodic(period)
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setPersisted(true)
+                .build());
+    }
 
     static void schedule(Context context) {
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);
@@ -23,8 +43,12 @@ public class FetchJob extends JobService {
 
     @Override public boolean onStartJob(JobParameters params) {
         new Thread(() -> {
-            Comets.fetch(getApplicationContext());
-            Agenda.sync(getApplicationContext());
+            if (params.getJobId() == WEATHER) {
+                Weather.fetch(getApplicationContext());
+            } else {
+                Comets.fetch(getApplicationContext());
+                Agenda.sync(getApplicationContext());
+            }
             jobFinished(params, false);
         }).start();
         return true;
