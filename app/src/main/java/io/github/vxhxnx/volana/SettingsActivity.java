@@ -91,6 +91,12 @@ public class SettingsActivity extends ScreenActivity {
                 setForecast(Forecast.WIDGETS, false);
             }
         });
+        slider(L.t("Fond des widgets (0 = transparent, 10 = noir)",
+                "Widget background (0 = transparent, 10 = black)"), 0, 10,
+                prefs.getInt(Config.WIDGET_BACK, 9), v -> {
+            prefs.edit().putInt(Config.WIDGET_BACK, v).apply();
+            Widgets.update(this);
+        });
 
         // Rise and set times.
         riseSetCard(L.t("Lune", "Moon"), Sky.riseSet(midnight.getTimeInMillis(), true));

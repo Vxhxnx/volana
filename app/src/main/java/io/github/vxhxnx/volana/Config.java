@@ -32,6 +32,7 @@ final class Config {
     static final String ABSENT_UNTIL = "absent_until"; // preview (end time)
     static final String SUN_STYLE = "sun_style";   // 0 = turning rays, 1 = halo, 2 = twinkling
     static final String MOTION = "motion";     // sun and weather: 0 = never, 1 = screen on, 2 = every minute, 3 = always
+    static final String WIDGET_BACK = "widget_back"; // black behind the widgets: 0 to 10
     static final String ICONS = "icons";     // weather icons: 0 = Volana, 1 = Breezy
     static final String SUNRISE = "sunrise";   // animation around sunrise
     static final String SUNSET = "sunset";

@@ -4,6 +4,7 @@
 - With the module, the chosen weather delay is kept while the screen is on.
 - Refresh button on the weather window and on the widgets showing the weather.
 - Two new widgets: the next hours, and the week.
+- Widget background adjustable, from black to fully transparent.
 
 ## Volana 2.4.2
 

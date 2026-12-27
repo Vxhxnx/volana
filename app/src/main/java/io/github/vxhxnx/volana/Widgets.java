@@ -94,6 +94,11 @@ public final class Widgets {
                 || manager.getAppWidgetIds(new ComponentName(context, Week.class)).length > 0;
     }
 
+    /** Opacity of the black behind a widget, 0 to 255. */
+    private static int back(SharedPreferences p) {
+        return p.getInt(Config.WIDGET_BACK, 9) * 255 / 10;
+    }
+
     private static void button(Context context, RemoteViews views, Class<?> kind) {
         views.setOnClickPendingIntent(R.id.refresh, PendingIntent.getBroadcast(context, 0,
                 new Intent(context, kind).setAction(REFRESH), PendingIntent.FLAG_IMMUTABLE));
@@ -121,6 +126,7 @@ public final class Widgets {
                         weather == null ? R.layout.widget : layouts[kind]);
                 views.setImageViewBitmap(R.id.image, draw(context, kind, weather));
                 if (weather != null) {
+                    views.setInt(R.id.back, "setImageAlpha", back(p));
                     button(context, views, kinds[kind]);
                     views.setOnClickPendingIntent(R.id.weather, PendingIntent.getActivity(context,
                             0, new Intent(context, WeatherActivity.class),
@@ -163,6 +169,7 @@ public final class Widgets {
                 Forecast.allowed(context) ? WeatherActivity.class : SettingsActivity.class),
                 PendingIntent.FLAG_IMMUTABLE);
         views.setOnClickPendingIntent(R.id.root, open);
+        views.setInt(R.id.back, "setImageAlpha", back(p));
         button(context, views, kind);
         manager.updateAppWidget(ids, views);
     }
@@ -244,7 +251,7 @@ public final class Widgets {
         Canvas canvas = new Canvas(out);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         if (weather == null) { // With the button, the layout draws the card itself.
-            paint.setColor(0xEB0B0E1C);
+            paint.setColor(back(p) << 24);
             canvas.drawRoundRect(0, 0, width, height, 56, 56, paint);
         }
 
@@ -373,10 +380,12 @@ public final class Widgets {
                              int color, boolean bold, float max) {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(color);
+        paint.setShadowLayer(size / 8, 0, size / 20, 0xB0000000);
         paint.setTypeface(bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
         paint.setTextSize(size);
         float width = paint.measureText(value);
         if (width > max) paint.setTextSize(size * max / width);
         canvas.drawText(value, x, y, paint);
+        paint.clearShadowLayer();
     }
 }
