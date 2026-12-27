@@ -45,8 +45,15 @@ public final class Widgets {
             }
             // Anyone may send this: not more than once in 30 seconds.
             long now = System.currentTimeMillis();
-            if (!Forecast.allowed(context) || now - tried < 30000L) return;
+            if (!Forecast.allowed(context) || spinning) return;
+            if (now - tried < 30000L) {
+                // Just done: the arrow still turns once, without asking the service again.
+                spin(context);
+                finish(context, goAsync(), System.currentTimeMillis(), false);
+                return;
+            }
             tried = now;
+            spin(context);
             fetch(context, goAsync(), true);
         }
 
@@ -64,16 +71,39 @@ public final class Widgets {
 
     private static final String REFRESH = "io.github.vxhxnx.volana.REFRESH";
     private static long tried;
+    /** While true, the arrow turns instead of standing still. */
+    private static volatile boolean spinning;
+
+    private static void spin(Context context) {
+        spinning = true;
+        update(context);
+    }
+
+    /** Stops the arrow, after one turn at least. */
+    private static void finish(Context context, BroadcastReceiver.PendingResult result,
+                               long since, boolean tell) {
+        Context app = context.getApplicationContext();
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            spinning = false;
+            try {
+                update(app);
+                if (tell) report(app);
+            } finally {
+                result.finish();
+            }
+        }, Math.max(0, 1000 - (System.currentTimeMillis() - since)));
+    }
 
     private static void fetch(Context context, BroadcastReceiver.PendingResult result,
                               boolean tell) {
         Context app = context.getApplicationContext();
+        long since = System.currentTimeMillis();
         new Thread(() -> {
             try {
                 Forecast.refresh(app);
-                if (tell) new Handler(Looper.getMainLooper()).post(() -> report(app));
             } finally {
-                result.finish();
+                if (tell) finish(app, result, since, true);
+                else result.finish();
             }
         }).start();
     }
@@ -100,6 +130,8 @@ public final class Widgets {
     }
 
     private static void button(Context context, RemoteViews views, Class<?> kind) {
+        views.setViewVisibility(R.id.arrow, spinning ? View.GONE : View.VISIBLE);
+        views.setViewVisibility(R.id.spin, spinning ? View.VISIBLE : View.GONE);
         views.setOnClickPendingIntent(R.id.refresh, PendingIntent.getBroadcast(context, 0,
                 new Intent(context, kind).setAction(REFRESH), PendingIntent.FLAG_IMMUTABLE));
     }
@@ -152,7 +184,7 @@ public final class Widgets {
         Place.load(p);
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_forecast);
         Forecast.Now now = Forecast.allowed(context) ? Forecast.now(context) : null;
-        Bitmap columns = now == null ? null : columns(context, byDay);
+        Bitmap[] columns = now == null ? null : columns(context, byDay);
         String title = columns == null ? L.t("Météo", "Weather")
                 : byDay ? L.t("Cette semaine", "This week")
                 : now.temperature + "° · " + L.t("Jour ", "Day ") + now.high + "° · "
@@ -160,7 +192,12 @@ public final class Widgets {
         views.setTextViewText(R.id.title, title);
         views.setTextViewText(R.id.time, columns == null ? ""
                 : hour(Forecast.prefs(context).getLong(Forecast.TIME, 0)));
-        views.setImageViewBitmap(R.id.image, columns);
+        int[] places = {R.id.c0, R.id.c1, R.id.c2, R.id.c3, R.id.c4, R.id.c5, R.id.c6};
+        for (int i = 0; i < places.length; i++) {
+            boolean used = columns != null && i < columns.length;
+            views.setViewVisibility(places[i], used ? View.VISIBLE : View.GONE);
+            if (used) views.setImageViewBitmap(places[i], columns[i]);
+        }
         views.setViewVisibility(R.id.empty, columns == null ? View.VISIBLE : View.GONE);
         views.setTextViewText(R.id.empty, Forecast.allowed(context)
                 ? L.t("Pas encore de prévisions", "No forecast yet")
@@ -175,7 +212,7 @@ public final class Widgets {
     }
 
     /** Six hours or seven days, side by side. Null without a usable forecast. */
-    private static Bitmap columns(Context context, boolean byDay) throws java.io.IOException {
+    private static Bitmap[] columns(Context context, boolean byDay) throws java.io.IOException {
         String stored = Forecast.prefs(context).getString(Forecast.DATA, null);
         if (stored == null) return null;
         try {
@@ -186,9 +223,8 @@ public final class Widgets {
             int first = 0;
             while (first < times.length() - 1 && times.getLong(first + 1) * 1000 <= now) first++;
             int count = Math.min(byDay ? 7 : 6, times.length() - first);
-            int width = 960, height = byDay ? 310 : 270, column = width / (byDay ? 7 : 6);
-            Bitmap out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-            Canvas canvas = new Canvas(out);
+            int column = 140, height = byDay ? 310 : 270;
+            Bitmap[] out = new Bitmap[count];
             Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
             paint.setTextAlign(Paint.Align.CENTER);
             SharedPreferences p = context.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE);
@@ -215,7 +251,9 @@ public final class Widgets {
                     night = current.night;
                     high = current.temperature;
                 }
-                float x = column * i + column / 2f;
+                out[i] = Bitmap.createBitmap(column, height, Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(out[i]);
+                float x = column / 2f;
                 text(canvas, paint, label, x, 36, 30, GREY, false, column - 8);
                 canvas.save();
                 canvas.translate(x - 55, 52);

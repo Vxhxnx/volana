@@ -59,21 +59,32 @@ public final class PopupActivity extends ScreenActivity {
         Forecast.Now now = allowed() ? Forecast.now(this) : null;
         LinearLayout head = new LinearLayout(this);
         head.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        ImageView refresh = new ImageView(this);
-        refresh.setImageResource(R.drawable.refresh);
-        refresh.setContentDescription(L.t("Actualiser", "Refresh"));
-        refresh.setPadding(dp(4), dp(4), dp(4), dp(4));
-        refresh.setAlpha(refreshing ? 0.35f : 1f);
-        refresh.setOnClickListener(v -> refresh());
-        head.addView(refresh, new LinearLayout.LayoutParams(dp(40), dp(40)));
         TextView title = new TextView(this);
         title.setText(now == null ? L.t("Météo", "Weather") : now.temperature + "° · "
                 + L.t("Jour ", "Day ") + now.high + "° · " + L.t("Nuit ", "Night ") + now.low
                 + "°");
         title.setTextSize(18);
         title.setTextColor(WHITE);
-        title.setPadding(dp(8), 0, 0, 0);
-        head.addView(title);
+        head.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        long at = Forecast.prefs(this).getLong(Forecast.TIME, 0);
+        TextView time = new TextView(this);
+        time.setText(now == null || at == 0 ? "" : format("HH:mm", at));
+        time.setTextSize(12);
+        time.setTextColor(MUTED);
+        head.addView(time);
+        ImageView refresh = new ImageView(this);
+        refresh.setImageResource(R.drawable.refresh);
+        refresh.setContentDescription(L.t("Actualiser", "Refresh"));
+        refresh.setOnClickListener(v -> refresh());
+        head.addView(refresh, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        if (refreshing) {
+            android.animation.ObjectAnimator turn = android.animation.ObjectAnimator
+                    .ofFloat(refresh, "rotation", 0, 360);
+            turn.setDuration(900);
+            turn.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            turn.setInterpolator(new android.view.animation.LinearInterpolator());
+            turn.start();
+        }
         page.addView(head);
         String[] names = {L.t("Par heure", "By hour"), L.t("Par jour", "By day")};
         LinearLayout bar = new LinearLayout(this);
@@ -138,8 +149,11 @@ public final class PopupActivity extends ScreenActivity {
         }
         refreshing = true;
         render();
+        long since = System.currentTimeMillis();
         new Thread(() -> {
             Forecast.refresh(getApplicationContext());
+            // One turn at least, to be seen.
+            android.os.SystemClock.sleep(Math.max(0, 1000 - (System.currentTimeMillis() - since)));
             runOnUiThread(() -> {
                 refreshing = false;
                 if (isDestroyed()) return;
