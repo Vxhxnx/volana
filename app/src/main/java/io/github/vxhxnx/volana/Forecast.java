@@ -61,7 +61,7 @@ final class Forecast {
                 .apply();
         if (p.getInt(Config.ABSENT, 0) == SkyState.MODE_WEATHER
                 || p.getBoolean(Config.TAP, false) || wanted(context)) {
-            Config.send(context, 0);
+            Config.push(context, 0);
         }
     }
 
@@ -147,6 +147,62 @@ final class Forecast {
             double rain = value(days, "precipitation_probability_max", day);
             if (!Double.isNaN(rain)) now.rain = (int) Math.round(rain);
             return now;
+        } catch (org.json.JSONException e) {
+            return null;
+        }
+    }
+
+    /** The next hours or days, as the pop-up and the widgets list them. */
+    static final class Ahead {
+        final String[] labels;
+        final int[] codes;
+        final boolean[] nights;
+        final double[] high, low, rain;
+
+        private Ahead(int count) {
+            labels = new String[count];
+            codes = new int[count];
+            nights = new boolean[count];
+            high = new double[count];
+            low = new double[count];
+            rain = new double[count];
+        }
+    }
+
+    /** Null without a stored forecast for this place. The first entry is "now" or "today". */
+    static Ahead ahead(Context context, boolean byDay, int most) {
+        String stored = prefs(context).getString(DATA, null);
+        if (stored == null || !place().equals(prefs(context).getString(PLACE, null))) return null;
+        try {
+            JSONObject series = new JSONObject(stored).getJSONObject(byDay ? "daily" : "hourly");
+            JSONArray times = series.getJSONArray("time");
+            long now = System.currentTimeMillis(), step = byDay ? 86400000L : 3600000L;
+            int first = 0;
+            while (first < times.length() - 1 && times.getLong(first + 1) * 1000 <= now) first++;
+            if (times.getLong(first) * 1000 < now - step) return null;
+            Ahead ahead = new Ahead(Math.min(most, times.length() - first));
+            for (int i = 0; i < ahead.labels.length; i++) {
+                int at = first + i;
+                long time = times.getLong(at) * 1000;
+                ahead.labels[i] = i == 0 ? (byDay ? L.t("Auj.", "Today") : L.t("Maint.", "Now"))
+                        : byDay ? ScreenActivity.format("EEE", time + 12 * 3600000L)
+                        : ScreenActivity.format(L.t("H 'h'", "HH:00"), time);
+                double code = value(series, "weather_code", at);
+                ahead.codes[i] = Double.isNaN(code) ? -1 : (int) code;
+                ahead.nights[i] = !byDay && value(series, "is_day", at) == 0;
+                ahead.high[i] = value(series, byDay ? "temperature_2m_max" : "temperature_2m", at);
+                ahead.low[i] = byDay ? value(series, "temperature_2m_min", at) : Double.NaN;
+                ahead.rain[i] = value(series, byDay ? "precipitation_probability_max"
+                        : "precipitation_probability", at);
+            }
+            // The "now" column shows the measured weather, like the status bar.
+            Now current = byDay ? null : now(context);
+            if (current != null) {
+                ahead.codes[0] = current.code;
+                ahead.nights[0] = current.night;
+                ahead.high[0] = current.temperature;
+            }
+            return ahead;
         } catch (org.json.JSONException e) {
             return null;
         }

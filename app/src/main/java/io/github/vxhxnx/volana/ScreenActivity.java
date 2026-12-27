@@ -21,7 +21,9 @@ import java.util.function.IntConsumer;
 /** Building blocks of the app screens: pages, cards, controls and the bottom bar. */
 abstract class ScreenActivity extends Activity {
     static final int HOME = 0, SKY = 1, SETTINGS = 2, BAR = 10;
-    static final int ACCENT = 0xFFB9C6EE, WHITE = 0xFFEEF0FA, MUTED = 0xFFA9ACB8, BLOCK = 0xFF23252F;
+    static final int ACCENT = 0xFFB9C6EE, WHITE = 0xFFEEF0FA, MUTED = 0xFFA9ACB8;
+    /** Screen, cards, unselected chips and top card: grey or pure black. */
+    static int BACK, BLOCK, PILL, HERO;
 
     SharedPreferences prefs;
     /** Where the next control goes. */
@@ -32,6 +34,14 @@ abstract class ScreenActivity extends Activity {
     private final TextView[] tabs = new TextView[3];
     private final TextView[] tabIcons = new TextView[3];
     private android.window.OnBackInvokedCallback back;
+
+    void theme() {
+        boolean black = prefs.getInt(Config.BLACK, 0) == 1;
+        BACK = black ? 0xFF000000 : 0xFF0E0F14;
+        BLOCK = black ? 0xFF0D0D0F : 0xFF23252F;
+        PILL = black ? 0xFF1B1B1F : 0xFF353845;
+        HERO = black ? 0xFF0D0D0F : 0xFF445273;
+    }
 
     void newScreen(int id, String title) {
         page = new LinearLayout(this);

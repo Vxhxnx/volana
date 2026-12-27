@@ -18,10 +18,6 @@ import android.view.View;
 import android.widget.RemoteViews;
 import android.widget.Toast;
 
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
-
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
@@ -213,70 +209,39 @@ public final class Widgets {
 
     /** Six hours or seven days, side by side. Null without a usable forecast. */
     private static Bitmap[] columns(Context context, boolean byDay) throws java.io.IOException {
-        String stored = Forecast.prefs(context).getString(Forecast.DATA, null);
-        if (stored == null) return null;
-        try {
-            JSONObject series = new JSONObject(stored)
-                    .getJSONObject(byDay ? "daily" : "hourly");
-            JSONArray times = series.getJSONArray("time");
-            long now = System.currentTimeMillis();
-            int first = 0;
-            while (first < times.length() - 1 && times.getLong(first + 1) * 1000 <= now) first++;
-            int count = Math.min(byDay ? 7 : 6, times.length() - first);
-            int column = 140, height = byDay ? 310 : 270;
-            Bitmap[] out = new Bitmap[count];
-            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            paint.setTextAlign(Paint.Align.CENTER);
-            SharedPreferences p = context.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE);
-            int sun = p.getInt(Config.SUN_STYLE, 0), icons = p.getInt(Config.ICONS, 0);
-            BreezyArt.init(context);
-            Forecast.Now current = byDay ? null : Forecast.now(context);
-            SimpleDateFormat day = new SimpleDateFormat("EEE", L.locale());
-            SimpleDateFormat clock = new SimpleDateFormat(L.t("H 'h'", "HH:00"), L.locale());
-            day.setTimeZone(Sky.ZONE);
-            clock.setTimeZone(Sky.ZONE);
-            for (int i = 0; i < count; i++) {
-                int at = first + i;
-                long time = times.getLong(at) * 1000;
-                String label = i == 0 ? (byDay ? L.t("Auj.", "Today") : L.t("Maint.", "Now"))
-                        : byDay ? day.format(new Date(time + 12 * 3600000L))
-                        : clock.format(new Date(time));
-                double code = Forecast.value(series, "weather_code", at);
-                int weather = Double.isNaN(code) ? -1 : (int) code;
-                boolean night = !byDay && Forecast.value(series, "is_day", at) == 0;
-                int high = (int) Math.round(Forecast.value(series,
-                        byDay ? "temperature_2m_max" : "temperature_2m", at));
-                if (i == 0 && current != null) {
-                    weather = current.code;
-                    night = current.night;
-                    high = current.temperature;
-                }
-                out[i] = Bitmap.createBitmap(column, height, Bitmap.Config.ARGB_8888);
-                Canvas canvas = new Canvas(out[i]);
-                float x = column / 2f;
-                text(canvas, paint, label, x, 36, 30, GREY, false, column - 8);
-                canvas.save();
-                canvas.translate(x - 55, 52);
-                SkyArt.weather(canvas, 110, weather, night, 0xFFFFFFFF, -1, sun, icons);
-                canvas.restore();
-                text(canvas, paint, high + "°", x, 213, 44, WHITE, true, column - 8);
-                float y = 255;
-                if (byDay) {
-                    text(canvas, paint, Math.round(Forecast.value(series, "temperature_2m_min",
-                            at)) + "°", x, y, 34, GREY, false, column - 8);
-                    y = 296;
-                }
-                double rain = Forecast.value(series, byDay ? "precipitation_probability_max"
-                        : "precipitation_probability", at);
-                if (!Double.isNaN(rain)) {
-                    text(canvas, paint, Math.round(rain) + " %", x, y, 28, 0xFF5FB4FF, false,
-                            column - 8);
-                }
+        Forecast.Ahead ahead = Forecast.ahead(context, byDay, byDay ? 7 : 6);
+        if (ahead == null) return null;
+        int column = 140, height = byDay ? 310 : 270;
+        Bitmap[] out = new Bitmap[ahead.labels.length];
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setTextAlign(Paint.Align.CENTER);
+        SharedPreferences p = context.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE);
+        int sun = p.getInt(Config.SUN_STYLE, 0), icons = p.getInt(Config.ICONS, 0);
+        BreezyArt.init(context);
+        for (int i = 0; i < out.length; i++) {
+            out[i] = Bitmap.createBitmap(column, height, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(out[i]);
+            float x = column / 2f;
+            text(canvas, paint, ahead.labels[i], x, 36, 30, GREY, false, column - 8);
+            canvas.save();
+            canvas.translate(x - 55, 52);
+            SkyArt.weather(canvas, 110, ahead.codes[i], ahead.nights[i], 0xFFFFFFFF, -1, sun,
+                    icons);
+            canvas.restore();
+            text(canvas, paint, Math.round(ahead.high[i]) + "°", x, 213, 44, WHITE, true,
+                    column - 8);
+            float y = 255;
+            if (byDay) {
+                text(canvas, paint, Math.round(ahead.low[i]) + "°", x, y, 34, GREY, false,
+                        column - 8);
+                y = 296;
             }
-            return out;
-        } catch (JSONException e) {
-            return null;
+            if (!Double.isNaN(ahead.rain[i])) {
+                text(canvas, paint, Math.round(ahead.rain[i]) + " %", x, y, 28, 0xFF5FB4FF, false,
+                        column - 8);
+            }
         }
+        return out;
     }
 
     private static Bitmap draw(Context context, int kind, Forecast.Now weather)

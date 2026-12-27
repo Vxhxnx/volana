@@ -41,6 +41,7 @@ public class SettingsActivity extends ScreenActivity {
         prefs = getSharedPreferences(Config.PREFS, MODE_PRIVATE);
         L.en = prefs.getBoolean(Config.ENGLISH, false);
         Place.load(prefs);
+        theme();
         frame = new android.widget.FrameLayout(this);
         screens.clear();
         rules.clear();
@@ -65,7 +66,7 @@ public class SettingsActivity extends ScreenActivity {
             text(L.t("Image indisponible", "Image unavailable"), 14);
         }
         LinearLayout home = page;
-        group(null, 0xFF445273, 30);
+        group(null, HERO, 30);
         if (texture != null) {
             hero = new HeroView(this, texture, Sky.south(), tint(), appStyle());
             hero.options(prefs);
@@ -180,6 +181,7 @@ public class SettingsActivity extends ScreenActivity {
                 + format(L.t(" 'à' HH:mm", " 'to' HH:mm"), eclipse[1]), 15);
         button(page, L.t("Aperçu lune rouge (30 s)", "Red moon preview (30 s)"), () -> {
             redUntil = System.currentTimeMillis() + 30000;
+            prefs.edit().putLong(Config.RED_UNTIL, redUntil).apply();
             send();
             redraw();
             frame.postDelayed(this::redraw, 30100);
@@ -260,6 +262,14 @@ public class SettingsActivity extends ScreenActivity {
 
         newScreen(LOOK, "‹  " + L.t("Apparence", "Appearance"));
         sub = page;
+        group(L.t("Fond de l'application", "App background"), BLOCK, 18);
+        choices(new String[]{L.t("Actuel", "Current"), L.t("Noir total", "Pure black")},
+                prefs.getInt(Config.BLACK, 0)).setOnCheckedChangeListener((g, id) -> {
+            if (id - 100 == prefs.getInt(Config.BLACK, 0)) return;
+            prefs.edit().putInt(Config.BLACK, id - 100).apply();
+            recreate();
+        });
+        page = sub;
         group(L.t("Style de la lune", "Moon style"), BLOCK, 18);
         radios(new String[]{L.t("Simple (couleur de l'heure)", "Simple (clock colour)"),
                 L.t("A. Actuelle", "A. Classic"), L.t("B. Photo lumineuse", "B. Bright photo"),
@@ -366,7 +376,8 @@ public class SettingsActivity extends ScreenActivity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setFitsSystemWindows(true);
-        root.setBackgroundColor(0xFF0E0F14);
+        root.setBackgroundColor(BACK);
+        getWindow().getDecorView().setBackgroundColor(BACK);
         root.addView(frame, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(navigation(), new LinearLayout.LayoutParams(-1, -2));
         setContentView(root);
@@ -792,7 +803,7 @@ public class SettingsActivity extends ScreenActivity {
     private void aboutScreen() {
         newScreen(ABOUT, "‹  " + L.t("À propos", "About"));
         LinearLayout sub = page;
-        group(null, 0xFF445273, 30);
+        group(null, HERO, 30);
         centered("Volana", 24, 0xFFFFFFFF);
         String version = "";
         try {

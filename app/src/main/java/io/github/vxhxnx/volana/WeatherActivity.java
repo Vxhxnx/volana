@@ -29,6 +29,7 @@ public final class WeatherActivity extends ScreenActivity {
         prefs = getSharedPreferences(Config.PREFS, MODE_PRIVATE);
         L.en = prefs.getBoolean(Config.ENGLISH, false);
         Place.load(prefs);
+        theme();
         if (saved != null) {
             hourlyTab = saved.getInt("hourly");
             dailyTab = saved.getInt("daily");
@@ -44,7 +45,8 @@ public final class WeatherActivity extends ScreenActivity {
         page.addView(content);
 
         frame.setFitsSystemWindows(true);
-        frame.setBackgroundColor(0xFF0E0F14);
+        frame.setBackgroundColor(BACK);
+        getWindow().getDecorView().setBackgroundColor(BACK);
         setContentView(frame);
 
         // Choosing the weather for the status bar already gave the permission.
@@ -90,6 +92,8 @@ public final class WeatherActivity extends ScreenActivity {
             String error = null;
             try {
                 Forecast.fetch(getApplicationContext());
+                Widgets.update(getApplicationContext());
+                Notice.update(getApplicationContext());
             } catch (Exception e) {
                 error = String.valueOf(e.getMessage());
             }
@@ -138,7 +142,7 @@ public final class WeatherActivity extends ScreenActivity {
 
     private void header(JSONObject data) throws JSONException {
         JSONObject now = data.getJSONObject("current"), daily = data.getJSONObject("daily");
-        group(null, 0xFF445273, 30);
+        group(null, HERO, 30);
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER);
         final int code = now.getInt("weather_code");
@@ -284,7 +288,7 @@ public final class WeatherActivity extends ScreenActivity {
             keep.accept(tab);
             for (int i = 0; i < chips.length; i++) {
                 GradientDrawable shape = new GradientDrawable();
-                shape.setColor(i == tab ? ACCENT : 0xFF353845);
+                shape.setColor(i == tab ? ACCENT : PILL);
                 shape.setCornerRadius(dp(16));
                 chips[i].setBackground(ripple(shape));
                 chips[i].setTextColor(i == tab ? 0xFF1C2440 : 0xFFE4E6EF);
@@ -393,7 +397,7 @@ public final class WeatherActivity extends ScreenActivity {
                     return;
                 }
                 paint.setStrokeWidth(7);
-                paint.setColor(0xFF353845);
+                paint.setColor(PILL);
                 canvas.drawCircle(27, 27, 21, paint);
                 if (Double.isNaN(part)) return;
                 paint.setColor(color);

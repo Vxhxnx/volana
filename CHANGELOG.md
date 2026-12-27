@@ -5,6 +5,9 @@
 - Refresh button on the weather window and on the widgets showing the weather.
 - Two new widgets: the next hours, and the week.
 - Widget background adjustable, from black to fully transparent.
+- App background: current or pure black.
+- Permanent notification: "now" shows the current weather.
+- A weather refresh no longer ends the red moon preview.
 
 ## Volana 2.4.2
 

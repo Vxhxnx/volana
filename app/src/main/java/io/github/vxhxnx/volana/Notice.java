@@ -219,13 +219,17 @@ public final class Notice extends BroadcastReceiver {
         paint.setTextAlign(Paint.Align.CENTER);
         for (int i = 0; i < Forecast.Now.HOURS; i++) {
             float x = i * column + column / 2f;
-            write(canvas, paint, format(L.t("H 'h'", "HH:00"), now.times[i]), x, 52, 38,
+            // Like everywhere else, "now" is the measured weather.
+            boolean first = i == 0;
+            write(canvas, paint, first ? L.t("Maint.", "Now")
+                    : format(L.t("H 'h'", "HH:00"), now.times[i]), x, 52, 38,
                     0xFFC9CDDD, false);
             canvas.save();
             canvas.translate(x - 48, 68);
-            SkyArt.weather(canvas, 96, now.codes[i], now.nights[i], 0xFFFFFFFF, -1, sun, icons);
+            SkyArt.weather(canvas, 96, first ? now.code : now.codes[i],
+                    first ? now.night : now.nights[i], 0xFFFFFFFF, -1, sun, icons);
             canvas.restore();
-            write(canvas, paint, now.temperatures[i] + "°", x, 216, 46, 0xFFEEF0FA, true);
+            write(canvas, paint, (first ? now.temperature : now.temperatures[i]) + "°", x, 216, 46, 0xFFEEF0FA, true);
             if (now.rains[i] >= 0) {
                 write(canvas, paint, now.rains[i] + " %", x, 266, 34, 0xFF5FB4FF, false);
             }

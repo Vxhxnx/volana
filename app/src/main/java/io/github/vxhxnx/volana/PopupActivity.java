@@ -9,10 +9,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
-
 /** Small window over the current screen: the weather by hour or by day. */
 public final class PopupActivity extends ScreenActivity {
     private static final String BY_DAY = "popup_by_day";
@@ -24,6 +20,11 @@ public final class PopupActivity extends ScreenActivity {
         prefs = getSharedPreferences(Config.PREFS, MODE_PRIVATE);
         L.en = prefs.getBoolean(Config.ENGLISH, false);
         Place.load(prefs);
+        theme();
+        if (prefs.getInt(Config.BLACK, 0) == 1) {
+            BLOCK = BACK; // The window itself is pure black.
+            getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(BACK));
+        }
         locked = getSystemService(KeyguardManager.class).isKeyguardLocked();
         if (locked) {
             if (!prefs.getBoolean(Config.TAP_LOCK, false)) {
@@ -97,7 +98,7 @@ public final class PopupActivity extends ScreenActivity {
             chip.setPadding(0, dp(8), 0, dp(8));
             chip.setTextColor(day == byDay ? 0xFF1C2440 : WHITE);
             GradientDrawable shape = new GradientDrawable();
-            shape.setColor(day == byDay ? ACCENT : 0xFF353845);
+            shape.setColor(day == byDay ? ACCENT : PILL);
             shape.setCornerRadius(dp(16));
             chip.setBackground(ripple(shape));
             chip.setOnClickListener(v -> {
@@ -176,51 +177,15 @@ public final class PopupActivity extends ScreenActivity {
 
     /** False without a stored forecast for this place. */
     private boolean fill(ForecastChart chart, boolean byDay) {
-        String stored = Forecast.prefs(this).getString(Forecast.DATA, null);
-        if (stored == null || !Forecast.place().equals(
-                Forecast.prefs(this).getString(Forecast.PLACE, null))) {
-            return false;
+        Forecast.Ahead ahead = Forecast.ahead(this, byDay, byDay ? 7 : 12);
+        if (ahead == null) return false;
+        String[] rain = new String[ahead.rain.length];
+        for (int i = 0; i < rain.length; i++) {
+            rain[i] = Double.isNaN(ahead.rain[i]) ? "" : Math.round(ahead.rain[i]) + " %";
         }
-        try {
-            JSONObject series = new JSONObject(stored)
-                    .getJSONObject(byDay ? "daily" : "hourly");
-            JSONArray times = series.getJSONArray("time");
-            long now = System.currentTimeMillis(), step = byDay ? 86400000L : 3600000L;
-            int first = 0;
-            while (first < times.length() - 1 && times.getLong(first + 1) * 1000 <= now) first++;
-            if (times.getLong(first) * 1000 < now - step) return false;
-            int count = Math.min(byDay ? 7 : 12, times.length() - first);
-            String[] labels = new String[count], rain = new String[count];
-            int[] codes = new int[count];
-            boolean[] nights = new boolean[count];
-            double[] high = new double[count], low = byDay ? new double[count] : null;
-            for (int i = 0; i < count; i++) {
-                int at = first + i;
-                long time = times.getLong(at) * 1000;
-                labels[i] = byDay ? format("EEE", time + 12 * 3600000L)
-                        : format(L.t("H 'h'", "HH:00"), time);
-                double code = Forecast.value(series, "weather_code", at);
-                codes[i] = Double.isNaN(code) ? -1 : (int) code;
-                nights[i] = !byDay && Forecast.value(series, "is_day", at) == 0;
-                double chance = Forecast.value(series, byDay ? "precipitation_probability_max"
-                        : "precipitation_probability", at);
-                rain[i] = Double.isNaN(chance) ? "" : Math.round(chance) + " %";
-                high[i] = Forecast.value(series, byDay ? "temperature_2m_max" : "temperature_2m",
-                        at);
-                if (byDay) low[i] = Forecast.value(series, "temperature_2m_min", at);
-            }
-            // The "Now" column shows the measured weather, like the status bar.
-            Forecast.Now current = byDay ? null : Forecast.now(this);
-            if (current != null && count > 0) {
-                codes[0] = current.code;
-                nights[0] = current.night;
-                high[0] = current.temperature;
-            }
-            chart.set(labels, codes, nights, high, low, "°", rain);
-            chart.mark(0, byDay ? L.t("Auj.", "Today") : L.t("Maint.", "Now"));
-            return true;
-        } catch (JSONException e) {
-            return false;
-        }
+        chart.set(ahead.labels, ahead.codes, ahead.nights, ahead.high, byDay ? ahead.low : null,
+                "°", rain);
+        chart.mark(0, ahead.labels[0]);
+        return true;
     }
 }

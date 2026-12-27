@@ -33,6 +33,7 @@ final class Config {
     static final String SUN_STYLE = "sun_style";   // 0 = turning rays, 1 = halo, 2 = twinkling
     static final String MOTION = "motion";     // sun and weather: 0 = never, 1 = screen on, 2 = every minute, 3 = always
     static final String WIDGET_BACK = "widget_back"; // black behind the widgets: 0 to 10
+    static final String BLACK = "black";       // app background: 0 = grey, 1 = pure black
     static final String ICONS = "icons";     // weather icons: 0 = Volana, 1 = Breezy
     static final String SUNRISE = "sunrise";   // animation around sunrise
     static final String SUNSET = "sunset";
@@ -76,9 +77,14 @@ final class Config {
 
     /** Sends all the app settings to the system UI. */
     static void send(Context context, long redUntil) {
-        SharedPreferences p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         Widgets.update(context);
         Notice.update(context);
+        push(context, redUntil);
+    }
+
+    /** The settings for the system UI alone, without redrawing anything here. */
+    static void push(Context context, long redUntil) {
+        SharedPreferences p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         Intent intent = new Intent(ACTION)
                 .setPackage("com.android.systemui")
                 .putExtra(POSITION, p.getInt(POSITION, 0))
@@ -91,7 +97,8 @@ final class Config {
                 .putExtra(ANIM, p.getBoolean(ANIM, true))
                 .putExtra(SPARKS, p.getBoolean(SPARKS, true))
                 .putExtra(SPARK_SIZE, p.getInt(SPARK_SIZE, 0))
-                .putExtra(RED_UNTIL, redUntil)
+                // A refresh must not end a red moon preview that is running.
+                .putExtra(RED_UNTIL, Math.max(redUntil, p.getLong(RED_UNTIL, 0)))
                 .putExtra(ABSENT, p.getInt(ABSENT, 0))
                 .putExtra(ABSENT_UNTIL, p.getLong(ABSENT_UNTIL, 0))
                 .putExtra(SUN_STYLE, p.getInt(SUN_STYLE, 0))
