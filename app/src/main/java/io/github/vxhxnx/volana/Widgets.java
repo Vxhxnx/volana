@@ -1,6 +1,7 @@
 package io.github.vxhxnx.volana;
 
 import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
@@ -11,13 +12,21 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
 import android.widget.RemoteViews;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
 
-/** The three widgets: each one is an image redrawn every 30 minutes. */
+/** The widgets: three with the moon, two with the forecast (by hour and by day). */
 public final class Widgets {
     private static final int WHITE = 0xFFEEF0FA, GREY = 0xFFA0A8BE, GOLD = 0xFFFFD68C;
 
@@ -25,10 +34,69 @@ public final class Widgets {
     public static class Wide extends Base {}
     public static class Bar extends Base {}
 
+    public static class Day extends Base {}
+    public static class Week extends Base {}
+
     public static class Base extends AppWidgetProvider {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (!REFRESH.equals(intent.getAction())) {
+                super.onReceive(context, intent);
+                return;
+            }
+            // Anyone may send this: not more than once in 30 seconds.
+            long now = System.currentTimeMillis();
+            if (!Forecast.allowed(context) || now - tried < 30000L) return;
+            tried = now;
+            fetch(context, goAsync(), true);
+        }
+
         @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
             update(context);
+            if (!(this instanceof Day || this instanceof Week)) return;
+            FetchJob.scheduleWeather(context);
+            Config.send(context, 0);
+            if (Forecast.allowed(context) && System.currentTimeMillis()
+                    - Forecast.prefs(context).getLong(Forecast.TIME, 0) > 1800000L) {
+                fetch(context, goAsync(), false);
+            }
         }
+    }
+
+    private static final String REFRESH = "io.github.vxhxnx.volana.REFRESH";
+    private static long tried;
+
+    private static void fetch(Context context, BroadcastReceiver.PendingResult result,
+                              boolean tell) {
+        Context app = context.getApplicationContext();
+        new Thread(() -> {
+            try {
+                Forecast.refresh(app);
+                if (tell) new Handler(Looper.getMainLooper()).post(() -> report(app));
+            } finally {
+                result.finish();
+            }
+        }).start();
+    }
+
+    /** Says how a refresh asked by hand went. */
+    static void report(Context context) {
+        boolean failed = context.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE)
+                .contains(Config.WEATHER_ERROR);
+        Toast.makeText(context, failed ? L.t("Météo : échec, réessayez.",
+                "Weather: failed, try again.") : L.t("Météo actualisée", "Weather refreshed"),
+                Toast.LENGTH_SHORT).show();
+    }
+
+    /** True when one of the two forecast widgets is on the home screen. */
+    static boolean forecasts(Context context) {
+        AppWidgetManager manager = AppWidgetManager.getInstance(context);
+        return manager.getAppWidgetIds(new ComponentName(context, Day.class)).length > 0
+                || manager.getAppWidgetIds(new ComponentName(context, Week.class)).length > 0;
+    }
+
+    private static void button(Context context, RemoteViews views, Class<?> kind) {
+        views.setOnClickPendingIntent(R.id.refresh, PendingIntent.getBroadcast(context, 0,
+                new Intent(context, kind).setAction(REFRESH), PendingIntent.FLAG_IMMUTABLE));
     }
 
     private Widgets() {}
@@ -53,6 +121,7 @@ public final class Widgets {
                         weather == null ? R.layout.widget : layouts[kind]);
                 views.setImageViewBitmap(R.id.image, draw(context, kind, weather));
                 if (weather != null) {
+                    button(context, views, kinds[kind]);
                     views.setOnClickPendingIntent(R.id.weather, PendingIntent.getActivity(context,
                             0, new Intent(context, WeatherActivity.class),
                             PendingIntent.FLAG_IMMUTABLE));
@@ -61,8 +130,107 @@ public final class Widgets {
                         new Intent(context, SettingsActivity.class), PendingIntent.FLAG_IMMUTABLE));
                 manager.updateAppWidget(ids, views);
             }
+            forecast(context, manager, Day.class, false);
+            forecast(context, manager, Week.class, true);
         } catch (Exception e) {
             android.util.Log.w("Volana", "widgets", e);
+        }
+    }
+
+    private static void forecast(Context context, AppWidgetManager manager, Class<?> kind,
+                                 boolean byDay) throws java.io.IOException {
+        int[] ids = manager.getAppWidgetIds(new ComponentName(context, kind));
+        if (ids.length == 0) return;
+        SharedPreferences p = context.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE);
+        L.en = p.getBoolean(Config.ENGLISH, false);
+        Place.load(p);
+        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_forecast);
+        Forecast.Now now = Forecast.allowed(context) ? Forecast.now(context) : null;
+        Bitmap columns = now == null ? null : columns(context, byDay);
+        String title = columns == null ? L.t("Météo", "Weather")
+                : byDay ? L.t("Cette semaine", "This week")
+                : now.temperature + "° · " + L.t("Jour ", "Day ") + now.high + "° · "
+                + L.t("Nuit ", "Night ") + now.low + "°";
+        views.setTextViewText(R.id.title, title);
+        views.setTextViewText(R.id.time, columns == null ? ""
+                : hour(Forecast.prefs(context).getLong(Forecast.TIME, 0)));
+        views.setImageViewBitmap(R.id.image, columns);
+        views.setViewVisibility(R.id.empty, columns == null ? View.VISIBLE : View.GONE);
+        views.setTextViewText(R.id.empty, Forecast.allowed(context)
+                ? L.t("Pas encore de prévisions", "No forecast yet")
+                : L.t("Touchez pour activer la météo", "Tap to turn the weather on"));
+        PendingIntent open = PendingIntent.getActivity(context, 0, new Intent(context,
+                Forecast.allowed(context) ? WeatherActivity.class : SettingsActivity.class),
+                PendingIntent.FLAG_IMMUTABLE);
+        views.setOnClickPendingIntent(R.id.root, open);
+        button(context, views, kind);
+        manager.updateAppWidget(ids, views);
+    }
+
+    /** Six hours or seven days, side by side. Null without a usable forecast. */
+    private static Bitmap columns(Context context, boolean byDay) throws java.io.IOException {
+        String stored = Forecast.prefs(context).getString(Forecast.DATA, null);
+        if (stored == null) return null;
+        try {
+            JSONObject series = new JSONObject(stored)
+                    .getJSONObject(byDay ? "daily" : "hourly");
+            JSONArray times = series.getJSONArray("time");
+            long now = System.currentTimeMillis();
+            int first = 0;
+            while (first < times.length() - 1 && times.getLong(first + 1) * 1000 <= now) first++;
+            int count = Math.min(byDay ? 7 : 6, times.length() - first);
+            int width = 960, height = byDay ? 310 : 270, column = width / (byDay ? 7 : 6);
+            Bitmap out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(out);
+            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            paint.setTextAlign(Paint.Align.CENTER);
+            SharedPreferences p = context.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE);
+            int sun = p.getInt(Config.SUN_STYLE, 0), icons = p.getInt(Config.ICONS, 0);
+            BreezyArt.init(context);
+            Forecast.Now current = byDay ? null : Forecast.now(context);
+            SimpleDateFormat day = new SimpleDateFormat("EEE", L.locale());
+            SimpleDateFormat clock = new SimpleDateFormat(L.t("H 'h'", "HH:00"), L.locale());
+            day.setTimeZone(Sky.ZONE);
+            clock.setTimeZone(Sky.ZONE);
+            for (int i = 0; i < count; i++) {
+                int at = first + i;
+                long time = times.getLong(at) * 1000;
+                String label = i == 0 ? (byDay ? L.t("Auj.", "Today") : L.t("Maint.", "Now"))
+                        : byDay ? day.format(new Date(time + 12 * 3600000L))
+                        : clock.format(new Date(time));
+                double code = Forecast.value(series, "weather_code", at);
+                int weather = Double.isNaN(code) ? -1 : (int) code;
+                boolean night = !byDay && Forecast.value(series, "is_day", at) == 0;
+                int high = (int) Math.round(Forecast.value(series,
+                        byDay ? "temperature_2m_max" : "temperature_2m", at));
+                if (i == 0 && current != null) {
+                    weather = current.code;
+                    night = current.night;
+                    high = current.temperature;
+                }
+                float x = column * i + column / 2f;
+                text(canvas, paint, label, x, 36, 30, GREY, false, column - 8);
+                canvas.save();
+                canvas.translate(x - 55, 52);
+                SkyArt.weather(canvas, 110, weather, night, 0xFFFFFFFF, -1, sun, icons);
+                canvas.restore();
+                text(canvas, paint, high + "°", x, 213, 44, WHITE, true, column - 8);
+                float y = 255;
+                if (byDay) {
+                    text(canvas, paint, Math.round(Forecast.value(series, "temperature_2m_min",
+                            at)) + "°", x, y, 34, GREY, false, column - 8);
+                    y = 296;
+                }
+                double rain = Forecast.value(series, byDay ? "precipitation_probability_max"
+                        : "precipitation_probability", at);
+                if (!Double.isNaN(rain)) {
+                    text(canvas, paint, Math.round(rain) + " %", x, y, 28, 0xFF5FB4FF, false,
+                            column - 8);
+                }
+            }
+            return out;
+        } catch (JSONException e) {
+            return null;
         }
     }
 
@@ -75,8 +243,10 @@ public final class Widgets {
         Bitmap out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(out);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setColor(0xEB0B0E1C);
-        canvas.drawRoundRect(0, 0, width, height, 56, 56, paint);
+        if (weather == null) { // With the button, the layout draws the card itself.
+            paint.setColor(0xEB0B0E1C);
+            canvas.drawRoundRect(0, 0, width, height, 56, 56, paint);
+        }
 
         long now = System.currentTimeMillis();
         double phase = Moon.phase(now);

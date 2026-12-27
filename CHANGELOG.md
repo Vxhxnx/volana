@@ -1,3 +1,10 @@
+## Volana 2.4.3
+
+- Around sunrise and sunset, only the sun is shown, with the temperature: no more taking turns.
+- With the module, the chosen weather delay is kept while the screen is on.
+- Refresh button on the weather window and on the widgets showing the weather.
+- Two new widgets: the next hours, and the week.
+
 ## Volana 2.4.2
 
 - Choice of weather icons: Volana or Breezy (from Breezy Weather, LGPL-3.0; animations adapted).

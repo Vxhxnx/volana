@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -16,7 +17,7 @@ import org.json.JSONObject;
 public final class PopupActivity extends ScreenActivity {
     private static final String BY_DAY = "popup_by_day";
 
-    private boolean locked, unlocking;
+    private boolean locked, unlocking, refreshing;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -56,9 +57,24 @@ public final class PopupActivity extends ScreenActivity {
         page.setBackgroundColor(BLOCK);
         boolean byDay = prefs.getBoolean(BY_DAY, false);
         Forecast.Now now = allowed() ? Forecast.now(this) : null;
-        text(now == null ? L.t("Météo", "Weather") : now.temperature + "° · "
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        ImageView refresh = new ImageView(this);
+        refresh.setImageResource(R.drawable.refresh);
+        refresh.setContentDescription(L.t("Actualiser", "Refresh"));
+        refresh.setPadding(dp(4), dp(4), dp(4), dp(4));
+        refresh.setAlpha(refreshing ? 0.35f : 1f);
+        refresh.setOnClickListener(v -> refresh());
+        head.addView(refresh, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        TextView title = new TextView(this);
+        title.setText(now == null ? L.t("Météo", "Weather") : now.temperature + "° · "
                 + L.t("Jour ", "Day ") + now.high + "° · " + L.t("Nuit ", "Night ") + now.low
-                + "°", 18);
+                + "°");
+        title.setTextSize(18);
+        title.setTextColor(WHITE);
+        title.setPadding(dp(8), 0, 0, 0);
+        head.addView(title);
+        page.addView(head);
         String[] names = {L.t("Par heure", "By hour"), L.t("Par jour", "By day")};
         LinearLayout bar = new LinearLayout(this);
         bar.setPadding(0, dp(10), 0, dp(10));
@@ -112,6 +128,25 @@ public final class PopupActivity extends ScreenActivity {
             });
         });
         setContentView(page);
+    }
+
+    private void refresh() {
+        if (refreshing) return;
+        if (!allowed()) {
+            openAll();
+            return;
+        }
+        refreshing = true;
+        render();
+        new Thread(() -> {
+            Forecast.refresh(getApplicationContext());
+            runOnUiThread(() -> {
+                refreshing = false;
+                if (isDestroyed()) return;
+                render();
+                Widgets.report(this);
+            });
+        }).start();
     }
 
     private void openAll() {

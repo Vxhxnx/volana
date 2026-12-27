@@ -59,7 +59,10 @@ final class Forecast {
                 .putLong(Config.WEATHER_TIME, System.currentTimeMillis())
                 .remove(Config.WEATHER_ERROR)
                 .apply();
-        if (p.getInt(Config.ABSENT, 0) == SkyState.MODE_WEATHER) Config.send(context, 0);
+        if (p.getInt(Config.ABSENT, 0) == SkyState.MODE_WEATHER
+                || p.getBoolean(Config.TAP, false) || wanted(context)) {
+            Config.send(context, 0);
+        }
     }
 
     private static String get(String address) throws IOException {
@@ -82,10 +85,18 @@ final class Forecast {
         }
     }
 
+    /** The user agreed to send the position for the weather. */
+    static boolean allowed(Context context) {
+        return prefs(context).getBoolean(ALLOWED, false) || context.getSharedPreferences(
+                Config.PREFS, Context.MODE_PRIVATE).getInt(Config.ABSENT, 0)
+                == SkyState.MODE_WEATHER;
+    }
+
     /** Whether widgets or the permanent notification need fresh figures. */
     static boolean wanted(Context context) {
         SharedPreferences p = prefs(context);
-        return p.getBoolean(WIDGETS, false) || p.getBoolean(PINNED, false);
+        return p.getBoolean(WIDGETS, false) || p.getBoolean(PINNED, false)
+                || Widgets.forecasts(context);
     }
 
     /** The stored forecast, seen from the present hour. */

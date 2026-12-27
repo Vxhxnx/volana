@@ -5,7 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 
-/** Told by the module that the screen turned on: refreshes a weather older than 15 minutes. */
+/** Told by the module that the screen turned on: refreshes a weather older than the chosen delay. */
 public final class Stale extends BroadcastReceiver {
     private static long tried;
 
@@ -16,7 +16,7 @@ public final class Stale extends BroadcastReceiver {
                 && Forecast.prefs(context).getBoolean(Forecast.ALLOWED, false));
         long now = System.currentTimeMillis();
         // Anyone may send this: nothing happens while the figures are recent.
-        if (!shown || now - Forecast.prefs(context).getLong(Forecast.TIME, 0) < 900000L
+        if (!shown || now - Forecast.prefs(context).getLong(Forecast.TIME, 0) < 840000L
                 || now - tried < 300000L) {
             return;
         }

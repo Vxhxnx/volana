@@ -67,6 +67,12 @@ final class Config {
     static final String COMETS_TIME = "comets_time";
     static final String COMETS_ERROR = "comets_error";
 
+    /** The chosen refresh delay, in milliseconds. */
+    static long every(SharedPreferences p) {
+        int every = p.getInt(WEATHER_EVERY, 0);
+        return every == 2 ? 900000L : every == 1 ? 3600000L : 1800000L;
+    }
+
     /** Sends all the app settings to the system UI. */
     static void send(Context context, long redUntil) {
         SharedPreferences p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -100,6 +106,7 @@ final class Config {
                 .putExtra(WEATHER_CODE, p.getInt(WEATHER_CODE, 0))
                 .putExtra(WEATHER_DEG, p.getInt(WEATHER_DEG, 0))
                 .putExtra(WEATHER_TIME, p.getLong(WEATHER_TIME, 0))
+                .putExtra(WEATHER_EVERY, p.getInt(WEATHER_EVERY, 0))
                 .putExtra(LOCK_TOP, p.getBoolean(LOCK_TOP, true))
                 .putExtra(TAP, p.getBoolean(TAP, false))
                 .putExtra(TAP_LOCK, p.getBoolean(TAP_LOCK, false))

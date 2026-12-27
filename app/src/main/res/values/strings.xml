@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="weather">Weather</string>
+    <string name="refresh">Refresh</string>
+    <string name="widget_day">Volana: the day</string>
+    <string name="widget_week">Volana: the week</string>
 </resources>

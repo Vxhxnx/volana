@@ -588,10 +588,11 @@ public class SettingsActivity extends ScreenActivity {
         every.setOnCheckedChangeListener((g, id) -> {
             prefs.edit().putInt(Config.WEATHER_EVERY, values[id - 100]).apply();
             FetchJob.scheduleWeather(this);
+            send();
         });
-        note(L.t("Avec le module, aussi à l'allumage de l'écran si la météo date de plus de "
-                + "15 minutes.", "With the module, also when the screen turns on if the weather is "
-                + "more than 15 minutes old."));
+        note(L.t("Avec le module, ce délai est tenu tant que l'écran est allumé. Sans lui, "
+                + "Android peut retarder.", "With the module, this delay is kept while the screen "
+                + "is on. Without it, Android may be late."));
         weatherText = text("", 14);
         button(page, L.t("Actualiser la météo", "Refresh the weather"), this::fetchWeather);
         end();

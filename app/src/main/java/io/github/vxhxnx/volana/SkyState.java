@@ -7,7 +7,7 @@ final class SkyState {
     // Setting values.
     static final int MODE_MOON = 0, MODE_NOTHING = 1, MODE_LINE = 2, MODE_SKY = 3, MODE_WEATHER = 4;
     // What is drawn.
-    static final int MOON = 0, NOTHING = 1, LINE = 2, SUN = 3, LOW_SUN = 4, STARS = 5, WEATHER = 6;
+    static final int MOON = 0, NOTHING = 1, LINE = 2, SUN = 3, LOW_SUN = 4, STARS = 5, WEATHER = 6, SUN_EVENT = 7;
     /** Older weather than this is not shown: the horizon line replaces it. */
     private static final long STALE = 3 * 3600000L;
 
@@ -63,6 +63,11 @@ final class SkyState {
         if (mode == MODE_WEATHER) return now - weatherTime < STALE ? WEATHER : LINE;
         double sun = Sky.sunHeight(now);
         return sun < 0 ? STARS : sun < 10 ? LOW_SUN : SUN;
+    }
+
+    /** The temperature goes with the icon: recent weather, and the weather chosen. */
+    boolean degreesShown(long now) {
+        return temperature && mode == MODE_WEATHER && now - weatherTime < STALE;
     }
 
     /** TRUE around sunrise, FALSE around sunset (if chosen), otherwise null. */

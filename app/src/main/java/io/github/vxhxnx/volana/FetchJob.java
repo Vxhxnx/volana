@@ -20,8 +20,7 @@ public class FetchJob extends JobService {
             scheduler.cancel(WEATHER);
             return;
         }
-        int every = p.getInt(Config.WEATHER_EVERY, 0);
-        long period = every == 2 ? 900000L : every == 1 ? 3600000L : 1800000L;
+        long period = Config.every(p);
         JobInfo pending = scheduler.getPendingJob(WEATHER);
         if (pending != null && pending.getIntervalMillis() == period) return;
         scheduler.schedule(new JobInfo.Builder(WEATHER,

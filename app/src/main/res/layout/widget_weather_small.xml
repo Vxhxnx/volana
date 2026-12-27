@@ -1,5 +1,6 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent">
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/card">
     <ImageView android:id="@+id/image" android:layout_width="match_parent"
         android:layout_height="match_parent" android:scaleType="fitCenter"
         android:contentDescription="Volana" />
@@ -8,4 +9,7 @@
         <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="70" />
         <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="30" android:id="@+id/weather" />
     </LinearLayout>
+    <ImageView android:id="@+id/refresh" android:layout_width="36dp" android:layout_height="36dp"
+        android:layout_margin="6dp" android:padding="4dp" android:src="@drawable/refresh"
+        android:contentDescription="@string/refresh" />
 </FrameLayout>

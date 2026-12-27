@@ -41,7 +41,7 @@ public class Hook implements IXposedHookLoadPackage {
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
         if (!SYSTEMUI.equals(lpparam.packageName)) return;
-        log("Volana 2.4.2: chargé dans System UI");
+        log("Volana 2.4.3: chargé dans System UI");
         try {
             XposedHelpers.findAndHookMethod(
                     "com.android.systemui.statusbar.policy.Clock", lpparam.classLoader,
@@ -508,6 +508,7 @@ public class Hook implements IXposedHookLoadPackage {
                         .putInt(Config.WEATHER_CODE, i.getIntExtra(Config.WEATHER_CODE, 0))
                         .putInt(Config.WEATHER_DEG, i.getIntExtra(Config.WEATHER_DEG, 0))
                         .putLong(Config.WEATHER_TIME, i.getLongExtra(Config.WEATHER_TIME, 0))
+                        .putInt(Config.WEATHER_EVERY, i.getIntExtra(Config.WEATHER_EVERY, 0))
                         .commit();
                 if (i.hasExtra(Config.LAT)) {
                     prefs(c).edit().putFloat(Config.LAT, i.getFloatExtra(Config.LAT, 0))
@@ -519,18 +520,29 @@ public class Hook implements IXposedHookLoadPackage {
                 }
             }
         }, new IntentFilter(Config.ACTION), Config.PERMISSION, null, Context.RECEIVER_EXPORTED);
-        // Screen on with an old weather: the app is asked to refresh it.
+        // Android delays background jobs: the system UI, always running, asks the app to
+        // refresh an old weather when the screen turns on, then every minute it stays on.
+        IntentFilter times = new IntentFilter(Intent.ACTION_SCREEN_ON);
+        times.addAction(Intent.ACTION_TIME_TICK);
         context.registerReceiver(new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) {
                 SharedPreferences p = prefs(c);
                 if (p.getInt(Config.ABSENT, 0) != SkyState.MODE_WEATHER
                         && !p.getBoolean(Config.TAP, false)
                         && !p.getBoolean(Config.FORECAST_WANTED, false)) return;
-                if (System.currentTimeMillis() - p.getLong(Config.WEATHER_TIME, 0) < 900000L) return;
-                c.sendBroadcast(new Intent(Config.STALE).setClassName("io.github.vxhxnx.volana",
-                        "io.github.vxhxnx.volana.Stale"));
+                boolean on = Intent.ACTION_SCREEN_ON.equals(i.getAction());
+                if (!on && !c.getSystemService(android.os.PowerManager.class).isInteractive()) {
+                    return;
+                }
+                long limit = on ? 900000L : Config.every(p);
+                if (System.currentTimeMillis() - p.getLong(Config.WEATHER_TIME, 0)
+                        < limit - 30000L) return;
+                c.sendBroadcast(new Intent(Config.STALE)
+                        .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                        .setClassName("io.github.vxhxnx.volana",
+                                "io.github.vxhxnx.volana.Stale"));
             }
-        }, new IntentFilter(Intent.ACTION_SCREEN_ON), Context.RECEIVER_NOT_EXPORTED);
+        }, times, Context.RECEIVER_NOT_EXPORTED);
         // The app asks whether the module is loaded.
         context.registerReceiver(new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) {
