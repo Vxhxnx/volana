@@ -4,4 +4,9 @@
     <string name="refresh">Actualiser</string>
     <string name="widget_day">Volana : la journée</string>
     <string name="widget_week">Volana : la semaine</string>
+    <string name="widget_sun_small">Volana : soleil 2×2</string>
+    <string name="widget_sun_wide">Volana : soleil 4×2</string>
+    <string name="widget_sun_bar">Volana : soleil 4×1</string>
+    <string name="widget_both_wide">Volana : soleil et lune 4×2</string>
+    <string name="widget_both_bar">Volana : soleil et lune 4×1</string>
 </resources>

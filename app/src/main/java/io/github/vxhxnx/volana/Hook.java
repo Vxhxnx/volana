@@ -41,7 +41,7 @@ public class Hook implements IXposedHookLoadPackage {
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
         if (!SYSTEMUI.equals(lpparam.packageName)) return;
-        log("Volana 2.4.3: chargé dans System UI");
+        log("Volana 2.4.4: chargé dans System UI");
         try {
             XposedHelpers.findAndHookMethod(
                     "com.android.systemui.statusbar.policy.Clock", lpparam.classLoader,

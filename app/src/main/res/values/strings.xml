@@ -4,4 +4,9 @@
     <string name="refresh">Refresh</string>
     <string name="widget_day">Volana: the day</string>
     <string name="widget_week">Volana: the week</string>
+    <string name="widget_sun_small">Volana: sun 2×2</string>
+    <string name="widget_sun_wide">Volana: sun 4×2</string>
+    <string name="widget_sun_bar">Volana: sun 4×1</string>
+    <string name="widget_both_wide">Volana: sun and moon 4×2</string>
+    <string name="widget_both_bar">Volana: sun and moon 4×1</string>
 </resources>

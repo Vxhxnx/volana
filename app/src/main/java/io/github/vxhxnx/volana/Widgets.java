@@ -22,7 +22,7 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
 
-/** The widgets: three with the moon, two with the forecast (by hour and by day). */
+/** The widgets: moon, forecast (by hour and by day), sun, and sun with moon. */
 public final class Widgets {
     private static final int WHITE = 0xFFEEF0FA, GREY = 0xFFA0A8BE, GOLD = 0xFFFFD68C;
 
@@ -33,8 +33,18 @@ public final class Widgets {
     public static class Day extends Base {}
     public static class Week extends Base {}
 
+    public static class SunSmall extends Base {}
+    public static class SunWide extends Base {}
+    public static class SunBar extends Base {}
+    public static class BothWide extends Base {}
+    public static class BothBar extends Base {}
+
     public static class Base extends AppWidgetProvider {
         @Override public void onReceive(Context context, Intent intent) {
+            if (SunWidgets.TICK.equals(intent.getAction())) {
+                update(context);
+                return;
+            }
             if (!REFRESH.equals(intent.getAction())) {
                 super.onReceive(context, intent);
                 return;
@@ -121,7 +131,7 @@ public final class Widgets {
     }
 
     /** Opacity of the black behind a widget, 0 to 255. */
-    private static int back(SharedPreferences p) {
+    static int back(SharedPreferences p) {
         return p.getInt(Config.WIDGET_BACK, 9) * 255 / 10;
     }
 
@@ -166,6 +176,7 @@ public final class Widgets {
             }
             forecast(context, manager, Day.class, false);
             forecast(context, manager, Week.class, true);
+            SunWidgets.update(context, manager);
         } catch (Exception e) {
             android.util.Log.w("Volana", "widgets", e);
         }
@@ -263,14 +274,11 @@ public final class Widgets {
         boolean red = Sky.eclipsed(now);
         boolean w = weather != null;
         int size = kind == 0 ? (w ? 224 : 250) : kind == 1 ? (w ? 280 : 300) : (w ? 140 : 144);
-        int style = p.getInt(Config.STYLE, 0);
         int sun = p.getInt(Config.SUN_STYLE, 0);
         int icons = context.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE)
                 .getInt(Config.ICONS, 0);
         BreezyArt.init(context);
-        Bitmap moon = MoonRender.render(MoonView.loadTexture(context), size, red ? 0.5 : phase,
-                Sky.south(), p.getInt(Config.TINT, Config.DEFAULT_TINT),
-                style > 0 ? style : MoonPixels.BRIGHT, red);
+        Bitmap moon = moon(context, p, size, phase, red);
         String name = Moon.name(phase);
         String percent = Math.round(Moon.illumination(phase) * 100) + " %";
 
@@ -357,6 +365,15 @@ public final class Widgets {
         return out;
     }
 
+    /** The moon of the day, in the chosen style and color. */
+    static Bitmap moon(Context context, SharedPreferences p, int size, double phase, boolean red)
+            throws java.io.IOException {
+        int style = p.getInt(Config.STYLE, 0);
+        return MoonRender.render(MoonView.loadTexture(context), size, red ? 0.5 : phase,
+                Sky.south(), p.getInt(Config.TINT, Config.DEFAULT_TINT),
+                style > 0 ? style : MoonPixels.BRIGHT, red);
+    }
+
     private static void drawing(Canvas canvas, Forecast.Now weather, float x, float y,
                                 float side, int sun, int icons) {
         canvas.save();
@@ -373,13 +390,13 @@ public final class Widgets {
         return Events.name(event == Events.SEASON ? Events.day(now) : Events.night(now), event);
     }
 
-    private static String hour(long time) {
+    static String hour(long time) {
         SimpleDateFormat format = new SimpleDateFormat("HH:mm", L.locale());
         format.setTimeZone(Sky.ZONE);
         return format.format(new Date(time));
     }
 
-    private static void text(Canvas canvas, Paint paint, String value, float x, float y, float size,
+    static void text(Canvas canvas, Paint paint, String value, float x, float y, float size,
                              int color, boolean bold, float max) {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(color);

@@ -1,3 +1,8 @@
+## Volana 2.4.4
+
+- New widgets: the sun (2×2, 4×2, 4×1), and the sun with the moon (4×2, 4×1).
+- A picture of each widget in the widget list.
+
 ## Volana 2.4.3
 
 - Around sunrise and sunset, only the sun is shown, with the temperature: no more taking turns.

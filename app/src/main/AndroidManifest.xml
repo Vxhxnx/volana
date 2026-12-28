@@ -61,5 +61,25 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_week" />
         </receiver>
+        <receiver android:name=".Widgets$SunSmall" android:label="@string/widget_sun_small" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_sun_small" />
+        </receiver>
+        <receiver android:name=".Widgets$SunWide" android:label="@string/widget_sun_wide" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_sun_wide" />
+        </receiver>
+        <receiver android:name=".Widgets$SunBar" android:label="@string/widget_sun_bar" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_sun_bar" />
+        </receiver>
+        <receiver android:name=".Widgets$BothWide" android:label="@string/widget_both_wide" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_both_wide" />
+        </receiver>
+        <receiver android:name=".Widgets$BothBar" android:label="@string/widget_both_bar" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_both_bar" />
+        </receiver>
     </application>
 </manifest>
