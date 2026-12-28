@@ -14,7 +14,7 @@ Shows the **real moon phase in your status bar**, **with or without root**.
 - Sky appearance, optional halo, night-only animations
 - Calendar notes, optional Volana calendar in your agenda, equinoxes and solstices
 - Works in both hemispheres: GPS or typed location
-- Moonrise, moonset, calendar, three home screen widgets
+- Moonrise, moonset, calendar, five home screen widgets
 - Sky event signs: supermoon, lunar and solar eclipses, meteor showers, Moon near Venus or Jupiter, close planets, comets (optional)
 
 **Requirements:** Android 11 or later.
@@ -37,7 +37,7 @@ Affiche la **vraie phase de la lune dans la barre d'état**, **avec ou sans root
 - Apparence selon le ciel, halo en option, animations la nuit seulement
 - Notes dans le calendrier, calendrier Volana en option dans votre agenda, équinoxes et solstices
 - Les deux hémisphères : position GPS ou saisie à la main
-- Lever, coucher, calendrier, trois widgets
+- Lever, coucher, calendrier, cinq widgets
 - Signes des événements : super lune, éclipses de lune et de soleil, étoiles filantes, Lune près de Vénus ou Jupiter, planètes proches, comètes (en option)
 
 **Il faut :** Android 11 ou plus.
