@@ -229,6 +229,8 @@ public class SettingsActivity extends ScreenActivity {
         group(null, BLOCK, 18);
         sendOnChange(toggle(L.t("Lune en haut de l'écran verrouillé", "Moon at the top of the lock screen"),
                 Config.LOCK_TOP, true), Config.LOCK_TOP);
+        note(L.t("Elle suit la position choisie ci-dessus.",
+                "It follows the position chosen above."));
         sendOnChange(toggle(L.t("Icône des événements à côté de la lune", "Event icon next to the moon"),
                 Config.EVENTS, true), Config.EVENTS);
         Switch tap = toggle(L.t("Toucher l'icône : voir la météo (module)",

@@ -41,7 +41,7 @@ public class Hook implements IXposedHookLoadPackage {
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
         if (!SYSTEMUI.equals(lpparam.packageName)) return;
-        log("Volana 2.4.4: chargé dans System UI");
+        log("Volana 2.4.5: chargé dans System UI");
         try {
             XposedHelpers.findAndHookMethod(
                     "com.android.systemui.statusbar.policy.Clock", lpparam.classLoader,
@@ -365,7 +365,8 @@ public class Hook implements IXposedHookLoadPackage {
             float density = context.getResources().getDisplayMetrics().density;
             hookLockTap(lockWindow.getClass());
             LockMoon.install(lockWindow, moon,
-                    Math.round(Math.max(16, p.getInt(Config.SIZE, Config.DEFAULT_SIZE)) * density));
+                    Math.round(Math.max(16, p.getInt(Config.SIZE, Config.DEFAULT_SIZE)) * density),
+                    p.getInt(Config.POSITION, 0), p.getInt(Config.OFFSET, 0) * density);
         } catch (Throwable t) {
             log("Volana: écran verrouillé: " + t);
         }
@@ -395,7 +396,7 @@ public class Hook implements IXposedHookLoadPackage {
      * D: just before the percentage (failing that, before the battery).
      * E: at the very end, after the battery and percentage, whether it is inside or beside it.
      */
-    private boolean nearBattery(ViewGroup bar, MoonView moon, LinearLayout.LayoutParams lp,
+    static boolean nearBattery(ViewGroup bar, MoonView moon, LinearLayout.LayoutParams lp,
                                 boolean after) {
         int id = bar.getResources().getIdentifier("battery", "id", SYSTEMUI);
         View battery = id == 0 ? null : bar.findViewById(id);

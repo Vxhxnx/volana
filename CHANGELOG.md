@@ -1,3 +1,7 @@
+## Volana 2.4.5
+
+- Lock screen: the moon follows the position chosen for the status bar.
+
 ## Volana 2.4.4
 
 - New widgets: the sun (2×2, 4×2, 4×1), and the sun with the moon (4×2, 4×1).
